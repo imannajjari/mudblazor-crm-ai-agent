@@ -247,6 +247,10 @@ public sealed class ClickActionHandler : IUiToolHandler
         if (replacedDeleteErr != null)
             return new(JsonSerializer.Serialize(new { ok = false, blocked = true, reason = replacedDeleteErr }), false, null, ctx.CurrentSnapshotJson);
 
+        var repeatAddErr = ctx.Safety.CheckRepeatAdd();
+        if (repeatAddErr != null)
+            return new(JsonSerializer.Serialize(new { ok = false, blocked = true, reason = repeatAddErr }), false, null, ctx.CurrentSnapshotJson);
+
         var wrongRecordErr = ctx.Safety.CheckWrongRecord(ctx.CurrentSnapshotJson, targetName);
         if (wrongRecordErr != null)
             return new(JsonSerializer.Serialize(new { ok = false, blocked = true, reason = wrongRecordErr }), false, null, ctx.CurrentSnapshotJson);
@@ -291,7 +295,13 @@ public sealed class ClickActionHandler : IUiToolHandler
         var saveDidNotComplete = ctx.Host.EvaluateSaveIncomplete(res, snap, wasInDialog, risk);
         var (_, nowInDialog) = ctx.Host.ReadUrlAndDialog(snap);
         if (wasInDialog && !nowInDialog)
+        {
             ctx.Safety.SelectedRecordHint = null;
+            // Dialog closed after save: marks that we just added a record so the model does not
+            // re-click the add button on the list page thinking it never saved.
+            if (risk is "save" && !saveDidNotComplete)
+                ctx.Safety.MarkJustSavedNewRecord();
+        }
         if ((risk is "save" or "destructive" && !saveDidNotComplete) || (wasInDialog && !nowInDialog))
             ctx.Safety.MarkSaved();
         return new(JsonSerializer.Serialize(new { result = ctx.Host.TryParseNode(res), saveDidNotComplete, snapshot = ctx.Host.TryParseNode(snap) }), false, null, snap);

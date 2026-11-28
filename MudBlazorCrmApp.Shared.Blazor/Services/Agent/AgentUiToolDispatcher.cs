@@ -284,6 +284,25 @@ public sealed class AgentUiToolDispatcher(
             var root = snapDoc.RootElement;
             var stillInDialog = root.TryGetProperty("inDialog", out var d) && d.ValueKind == JsonValueKind.True;
             var hasErrors = root.TryGetProperty("errors", out var e) && e.ValueKind == JsonValueKind.Array && e.GetArrayLength() > 0;
+
+            // Even if a dialog element is still visible (exit animation), the save
+            // succeeded if the dialog fields are now empty/default — the dialog was
+            // closed and a fresh one has not yet opened. Compare field values: if
+            // all fields are empty/blank, the save completed regardless of animation.
+            if (wasInDialog && stillInDialog && !hasErrors)
+            {
+                var allFieldsEmpty = root.TryGetProperty("fields", out var fArr) && fArr.ValueKind == JsonValueKind.Array
+                    ? fArr.EnumerateArray().All(f =>
+                    {
+                        var val = f.TryGetProperty("value", out var vEl) && vEl.ValueKind == JsonValueKind.String
+                            ? vEl.GetString() : null;
+                        return string.IsNullOrWhiteSpace(val);
+                    })
+                    : false;
+                if (allFieldsEmpty)
+                    return false; // Dialog may still animate, but fields are reset → save succeeded
+            }
+
             return (wasInDialog && stillInDialog) || hasErrors;
         }
         catch (JsonException ex) { logger.LogDebug(ex, "Failed to evaluate save completeness."); return true; }
