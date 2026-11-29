@@ -408,3 +408,6 @@ test-*.ps1
 
 
 e2e/test-results/
+
+# Local dev config (holds a plaintext LLM ApiKey on this machine; never commit)
+MudBlazorCrmApp/appsettings.Development.json
