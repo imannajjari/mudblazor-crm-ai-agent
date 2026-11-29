@@ -6,7 +6,8 @@
     const A = window.__agent;
     if (!A) { console.error('AgentFilters: __agent not found'); return; }
 
-    const { lastSavedFilters } = A._state;
+    // Always go through A._state so a reassignment of the array can never desync this module.
+    const getLastSavedFilters = () => A._state.lastSavedFilters;
 
     async function clearFilters() {
         const root = A.getActiveRoot();
@@ -14,8 +15,9 @@
             .filter(el => A.isVisible(el) && !el.disabled && !el.readOnly && (el.value || '').length > 0);
         const saved = inputs.map(el => ({ el, value: el.value }));
         if (saved.length > 0) {
-            lastSavedFilters.length = 0;
-            saved.forEach(s => lastSavedFilters.push(s));
+            const lsf = getLastSavedFilters();
+            lsf.length = 0;
+            saved.forEach(s => lsf.push(s));
         }
         let cleared = 0;
         let succeeded = false;
@@ -40,13 +42,14 @@
 
     async function restoreFilters() {
         let restored = 0;
-        for (const { el, value } of lastSavedFilters) {
+        const lsf = getLastSavedFilters();
+        for (const { el, value } of lsf) {
             if (document.contains(el) && !el.disabled) {
                 A.setNativeInputValue(el, value);
                 restored++;
             }
         }
-        lastSavedFilters.length = 0; // consumed
+        lsf.length = 0; // consumed
         if (restored > 0) await A.waitForSettle(600);
         return JSON.stringify({ ok: true, restored });
     }
