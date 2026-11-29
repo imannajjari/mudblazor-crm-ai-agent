@@ -12,6 +12,11 @@ public sealed class AgentServerGuard
     private const int MaxAskHelpCalls = 3;
     private const int MaxAskAttachmentCalls = 3;
     private const int MaxPagingWalksPerSource = 2;
+    // A live 40Q run spent 28-31 model calls trying to "delete" records whose names do not exist:
+    // every re-search had different arguments, so the exact-signature guard never fired. Hard-cap
+    // the number of search-filtered read_data calls per task; the block message tells the model to
+    // report "not found" instead of enumerating sources/pages.
+    private const int MaxSearchReadsPerTask = 5;
     private const string RedactedAttachmentMarker = "[attachment-content-omitted]";
 
     // Attachment results are redacted before a transcript is persisted. A replayed redacted
@@ -27,6 +32,7 @@ public sealed class AgentServerGuard
     private readonly HashSet<string> _seenErrors = new(StringComparer.Ordinal);
     private int _askHelpCount;
     private int _askAttachmentCount;
+    private int _searchReadCount;
     private bool _deleteRefused;
 
     public static AgentServerGuard FromTranscript(IReadOnlyList<JsonObject> messages, IReadOnlySet<string> serverToolNames)
@@ -169,6 +175,13 @@ public sealed class AgentServerGuard
             if (_deleteRefused)
                 return Block("read_data is blocked after a delete refusal in this task.", repeatGuard: false);
 
+            if (HasSearchFilter(args))
+            {
+                _searchReadCount++;
+                if (_searchReadCount > MaxSearchReadsPerTask)
+                    return Block($"Name-search limit ({MaxSearchReadsPerTask} search-filtered read_data calls) reached for this task. Do not issue more search-filtered read_data calls: finish from what you already retrieved - report which records were found and which were not (naming the sources and filters you checked), or ask the user to narrow the request.", repeatGuard: true);
+            }
+
             var source = args.TryGetProperty("source", out var srcEl) && srcEl.ValueKind == JsonValueKind.String
                 ? srcEl.GetString() ?? ""
                 : "";
@@ -217,6 +230,8 @@ public sealed class AgentServerGuard
             {
                 using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(argsRaw) ? "{}" : argsRaw);
                 var root = doc.RootElement;
+                if (HasSearchFilter(root))
+                    _searchReadCount++;
                 var skip = root.TryGetProperty("skip", out var skipEl) && skipEl.TryGetInt32(out var s) ? s : 0;
                 var source = root.TryGetProperty("source", out var srcEl) && srcEl.ValueKind == JsonValueKind.String ? srcEl.GetString() ?? "" : "";
                 if (skip > 0 && !string.IsNullOrEmpty(source))
@@ -233,6 +248,9 @@ public sealed class AgentServerGuard
             _deleteRefused = true;
         }
     }
+
+    private static bool HasSearchFilter(JsonElement root) =>
+        root.TryGetProperty("search", out var s) && s.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(s.GetString());
 
     private static string Block(string reason, bool repeatGuard) =>
         JsonSerializer.Serialize(new { ok = false, blocked = true, repeatGuard, reason });

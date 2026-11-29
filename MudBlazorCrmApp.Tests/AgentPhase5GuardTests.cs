@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using MudBlazorCrmApp.Services.Agent;
 using MudBlazorCrmApp.Shared.Blazor.Services.Agent;
 using Xunit;
 
@@ -186,6 +187,50 @@ public class AgentPhase5GuardTests
         Assert.True(second.IsFinish);
         Assert.DoesNotContain("حالت Auto", second.Summary, StringComparison.Ordinal);
         Assert.Contains("کار انجام شد", second.Summary, StringComparison.Ordinal);
+    }
+
+    // Live 40Q finding (2026-11-29): six "delete <missing record>" runs burned 28-31 model calls each
+    // (~$0.04 apiece) because every re-search had different arguments and no guard counted them.
+    [Fact]
+    public void ServerSearchCap_AllowsFiveDistinctSearches_BlocksTheSixth()
+    {
+        var guard = new AgentServerGuard();
+        for (var i = 1; i <= 5; i++)
+        {
+            var args = $$"""{"source":"Customer","search":"missing-name-{{i}}"}""";
+            Assert.Null(guard.CheckBeforeExecute("read_data", args, JsonDocument.Parse(args).RootElement));
+        }
+        var sixth = """{"source":"Customer","search":"missing-name-6"}""";
+        var block = guard.CheckBeforeExecute("read_data", sixth, JsonDocument.Parse(sixth).RootElement);
+        Assert.NotNull(block);
+        Assert.Contains("Name-search limit", block, StringComparison.Ordinal);
+        Assert.Contains("\"repeatGuard\":true", block, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ServerSearchCap_PersistsAcrossTranscriptReplay_AndLeavesPlainReadsUncapped()
+    {
+        // Each client step rebuilds the guard from the transcript, so the cap must be re-seeded there.
+        var messages = new List<JsonObject>();
+        for (var i = 1; i <= 5; i++)
+            messages.Add(new JsonObject
+            {
+                ["role"] = "assistant",
+                ["tool_calls"] = new JsonArray(new JsonObject
+                {
+                    ["id"] = $"c{i}",
+                    ["function"] = new JsonObject { ["name"] = "read_data", ["arguments"] = $$"""{"source":"Customer","search":"x{{i}}"}""" }
+                })
+            });
+        var guard = AgentServerGuard.FromTranscript(messages, new HashSet<string>(["read_data"]));
+
+        for (var p = 0; p < 2; p++) // plain listing reads are NOT searches; they stay allowed
+        {
+            var plain = $$"""{"source":"Customer","skip":{{p * 10}}}""";
+            Assert.Null(guard.CheckBeforeExecute("read_data", plain, JsonDocument.Parse(plain).RootElement));
+        }
+        var sixth = """{"source":"Contact","search":"Globex"}""";
+        Assert.NotNull(guard.CheckBeforeExecute("read_data", sixth, JsonDocument.Parse(sixth).RootElement));
     }
 
     private sealed class StubUiHost : IAgentUiHost
