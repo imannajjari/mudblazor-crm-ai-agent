@@ -242,7 +242,7 @@ public class AgentEvaluation40QTests
         public (string Url, bool InDialog) ReadUrlAndDialog(string snapshotJson) => ("/Customer", false);
         public (string Text, string Risk) LookupAction(string snapshotJson, string id) => (id, "destructive");
         public string LookupFieldLabel(string snapshotJson, string id) => id;
-        public bool EvaluateSaveIncomplete(string clickResultJson, string snapshotJson, bool wasInDialog, string risk) => false;
+        public bool EvaluateSaveIncomplete(string clickResultJson, string snapshotJson, bool wasInDialog, string risk, string? previousTitle = null, bool previousHadNonEmptyFields = false) => false;
         public string Translate(string key) => key;
         public string LookupTerm(string term) => term;
         public JsonNode? TryParseNode(string json) => JsonNode.Parse(json);

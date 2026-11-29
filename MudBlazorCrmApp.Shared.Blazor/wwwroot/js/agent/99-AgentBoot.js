@@ -53,6 +53,9 @@
     };
 
     // Fingerprint wrapper: append screen fingerprint to every JSON tool result.
+    // NOTE: every public method becomes async at this boundary, so in-page callers of
+    // window.crmAgentDriver.* must await the returned Promise. Internal modules use the
+    // unwrapped A.* functions directly.
     for (const key of Object.keys(api)) {
         const fn = api[key];
         if (typeof fn !== 'function') continue;

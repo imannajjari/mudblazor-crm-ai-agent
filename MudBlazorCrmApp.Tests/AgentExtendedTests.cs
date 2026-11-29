@@ -1120,7 +1120,7 @@ public class AgentExtendedTests
             return (id, "read");
         }
         public string LookupFieldLabel(string snapshotJson, string id) => id;
-        public bool EvaluateSaveIncomplete(string clickResultJson, string snapshotJson, bool wasInDialog, string risk) => false;
+        public bool EvaluateSaveIncomplete(string clickResultJson, string snapshotJson, bool wasInDialog, string risk, string? previousTitle = null, bool previousHadNonEmptyFields = false) => false;
         public string Translate(string key) => key;
         public string LookupTerm(string term) => term;
         public JsonNode? TryParseNode(string json) => JsonNode.Parse(json);

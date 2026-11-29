@@ -273,7 +273,7 @@ public sealed class AgentUiToolDispatcher(
         return id;
     }
 
-    public bool EvaluateSaveIncomplete(string clickResultJson, string snapshotJson, bool wasInDialog, string risk, string? previousTitle = null)
+    public bool EvaluateSaveIncomplete(string clickResultJson, string snapshotJson, bool wasInDialog, string risk, string? previousTitle = null, bool previousHadNonEmptyFields = false)
     {
         if (risk is not ("save" or "destructive")) return false;
         try
@@ -303,9 +303,10 @@ public sealed class AgentUiToolDispatcher(
                     {
                         var currentTitle = root.TryGetProperty("title", out var tEl) && tEl.ValueKind == JsonValueKind.String
                             ? tEl.GetString() : null;
-                        var titleChanged = previousTitle is null
-                            || !string.Equals(currentTitle, previousTitle, StringComparison.OrdinalIgnoreCase);
-                        if (titleChanged)
+                        // previousTitle null (parse failure) or no evidence of prior non-empty fields => no heuristic.
+                        var titleChanged = previousTitle is not null
+                            && !string.Equals(currentTitle, previousTitle, StringComparison.OrdinalIgnoreCase);
+                        if (titleChanged && previousHadNonEmptyFields)
                             return false; // Dialog may still animate, but fields are reset - save succeeded
                     }
                 }

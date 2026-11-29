@@ -28,7 +28,7 @@ public interface IAgentUiHost
     (string Url, bool InDialog) ReadUrlAndDialog(string snapshotJson);
     (string Text, string Risk) LookupAction(string snapshotJson, string id);
     string LookupFieldLabel(string snapshotJson, string id);
-    bool EvaluateSaveIncomplete(string clickResultJson, string snapshotJson, bool wasInDialog, string risk, string? previousTitle = null);
+    bool EvaluateSaveIncomplete(string clickResultJson, string snapshotJson, bool wasInDialog, string risk, string? previousTitle = null, bool previousHadNonEmptyFields = false);
     string Translate(string key);
     string LookupTerm(string term);
     JsonNode? TryParseNode(string json);
@@ -84,6 +84,7 @@ public sealed class ScanScreenHandler : IUiToolHandler
         await ctx.Host.InvokeDriverVoidAsync("waitForSettle", ct, 800);
         var snap = await ctx.Host.CaptureSnapshotAsync(rows, ct);
         ctx.Safety.MarkRead();
+        ctx.Safety.ClearJustSavedNewRecord();
         return new(JsonSerializer.Serialize(new { ok = true, snapshot = ctx.Host.TryParseNode(snap) }), false, null, snap);
     }
 }
@@ -104,6 +105,7 @@ public sealed class GoToPageHandler : IUiToolHandler
 
         ctx.Host.NavigateTo(route);
         ctx.Safety.SelectedRecordHint = null;
+        ctx.Safety.ClearJustSavedNewRecord();
         await ctx.Host.InvokeDriverVoidAsync("waitForSettle", ct, 1500);
         var snap = await ctx.Host.CaptureSnapshotAsync(ct);
         return new(JsonSerializer.Serialize(new { ok = true, navigatedTo = route, snapshot = ctx.Host.TryParseNode(snap) }), false, null, snap);
@@ -250,9 +252,12 @@ public sealed class ClickActionHandler : IUiToolHandler
         // Only treat the duplicate-add guard as applicable to add/save-like actions; other
         // clicks (confirm dialogs, navigation, verification) must not be blocked, and they
         // also clear the just-saved flag since the task has moved on.
+        // Tighten "new" to a word/phrase boundary so labels like "Renew" don't trip the guard.
+        var hasNewWord = System.Text.RegularExpressions.Regex.IsMatch(
+            actionText ?? string.Empty, @"(?<![A-Za-z])new(?![A-Za-z])", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         var isAddLike = !string.IsNullOrWhiteSpace(actionText) && (
             actionText.Contains("add", StringComparison.OrdinalIgnoreCase) ||
-            actionText.Contains("new", StringComparison.OrdinalIgnoreCase) ||
+            hasNewWord ||
             actionText.Contains("\u062c\u062f\u06cc\u062f") ||   // جدید
             actionText.Contains("\u0627\u0641\u0632\u0648\u062f\u0646") || // افزودن
             actionText.Contains("\u0630\u062e\u06cc\u0631\u0647")); // ذخیره
@@ -292,7 +297,7 @@ public sealed class ClickActionHandler : IUiToolHandler
         }
 
         var (allowed, blockReason) = await ctx.Host.AuthorizeAsync(
-            ctx.Mode, route, wasInDialog, actionText, risk, targetName, ctx.CurrentSnapshotJson, ctx.AskPermissionAsync, ct);
+            ctx.Mode, route, wasInDialog, actionText ?? string.Empty, risk, targetName, ctx.CurrentSnapshotJson, ctx.AskPermissionAsync, ct);
         if (!allowed)
         {
             if (risk == "destructive") ctx.Safety.MarkDeleteRefused();
@@ -300,11 +305,21 @@ public sealed class ClickActionHandler : IUiToolHandler
         }
 
         string? prevDialogTitle = null;
+        bool prevHadNonEmptyFields = false;
         try
         {
             using var prevDoc = System.Text.Json.JsonDocument.Parse(ctx.CurrentSnapshotJson);
             if (prevDoc.RootElement.TryGetProperty("title", out var pt) && pt.ValueKind == System.Text.Json.JsonValueKind.String)
                 prevDialogTitle = pt.GetString();
+            if (prevDoc.RootElement.TryGetProperty("fields", out var pf) && pf.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                prevHadNonEmptyFields = pf.EnumerateArray().Any(f =>
+                {
+                    var val = f.TryGetProperty("value", out var vEl) && vEl.ValueKind == System.Text.Json.JsonValueKind.String
+                        ? vEl.GetString() : null;
+                    return !string.IsNullOrWhiteSpace(val);
+                });
+            }
         }
         catch (System.Text.Json.JsonException) { /* ignore */ }
 
@@ -312,7 +327,7 @@ public sealed class ClickActionHandler : IUiToolHandler
         var targetNote = string.IsNullOrWhiteSpace(targetName) ? "" : $" ({targetName})";
         ctx.Ledger.Add($"کلیک دکمه|{actionText}{targetNote} [{risk}]");
         var snap = await ctx.Host.CaptureSnapshotAsync(ct);
-        var saveDidNotComplete = ctx.Host.EvaluateSaveIncomplete(res, snap, wasInDialog, risk, prevDialogTitle);
+        var saveDidNotComplete = ctx.Host.EvaluateSaveIncomplete(res, snap, wasInDialog, risk, prevDialogTitle, prevHadNonEmptyFields);
         var (_, nowInDialog) = ctx.Host.ReadUrlAndDialog(snap);
         if (wasInDialog && !nowInDialog)
         {
