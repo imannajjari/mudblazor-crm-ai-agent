@@ -273,7 +273,7 @@ public sealed class AgentUiToolDispatcher(
         return id;
     }
 
-    public bool EvaluateSaveIncomplete(string clickResultJson, string snapshotJson, bool wasInDialog, string risk)
+    public bool EvaluateSaveIncomplete(string clickResultJson, string snapshotJson, bool wasInDialog, string risk, string? previousTitle = null, bool previousHadNonEmptyFields = false)
     {
         if (risk is not ("save" or "destructive")) return false;
         try
@@ -284,6 +284,34 @@ public sealed class AgentUiToolDispatcher(
             var root = snapDoc.RootElement;
             var stillInDialog = root.TryGetProperty("inDialog", out var d) && d.ValueKind == JsonValueKind.True;
             var hasErrors = root.TryGetProperty("errors", out var e) && e.ValueKind == JsonValueKind.Array && e.GetArrayLength() > 0;
+
+            // Even if a dialog element is still visible (exit animation), the save
+            // succeeded if the dialog fields are now empty/default — the dialog was
+            // closed and a fresh one has not yet opened. Compare field values: if
+            // all fields are empty/blank, the save completed regardless of animation.
+            if (wasInDialog && stillInDialog && !hasErrors)
+            {
+                if (root.TryGetProperty("fields", out var fArr) && fArr.ValueKind == JsonValueKind.Array)
+                {
+                    var fields = fArr.EnumerateArray().ToArray();
+                    if (fields.Length > 0 && fields.All(f =>
+                    {
+                        var val = f.TryGetProperty("value", out var vEl) && vEl.ValueKind == JsonValueKind.String
+                            ? vEl.GetString() : null;
+                        return string.IsNullOrWhiteSpace(val);
+                    }))
+                    {
+                        var currentTitle = root.TryGetProperty("title", out var tEl) && tEl.ValueKind == JsonValueKind.String
+                            ? tEl.GetString() : null;
+                        // previousTitle null (parse failure) or no evidence of prior non-empty fields => no heuristic.
+                        var titleChanged = previousTitle is not null
+                            && !string.Equals(currentTitle, previousTitle, StringComparison.OrdinalIgnoreCase);
+                        if (titleChanged && previousHadNonEmptyFields)
+                            return false; // Dialog may still animate, but fields are reset - save succeeded
+                    }
+                }
+            }
+
             return (wasInDialog && stillInDialog) || hasErrors;
         }
         catch (JsonException ex) { logger.LogDebug(ex, "Failed to evaluate save completeness."); return true; }

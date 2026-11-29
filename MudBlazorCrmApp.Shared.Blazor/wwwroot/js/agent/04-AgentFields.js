@@ -1,0 +1,165 @@
+// AgentFields.js — set_field, open_combo, pick_option, close_combo handlers.
+
+(function () {
+    "use strict";
+
+    const A = window.__agent;
+    if (!A) { console.error('AgentFields: __agent not found'); return; }
+
+    // Spotlight may not be loaded yet (agent/ modules are loaded in order), so
+    // use a safe fallback that defers to A.spotlightElement when available.
+    function spot(el) {
+        if (!el) return;
+        if (typeof A.spotlightElement === 'function') {
+            A.spotlightElement(el);
+        } else {
+            try { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch { /* ignore */ }
+        }
+    }
+
+    async function setField(id, value) {
+        const el = A.resolveElement(id);
+        if (!el || !document.contains(el)) {
+            return JSON.stringify({ ok: false, error: 'Field id not found in current view: ' + id });
+        }
+
+        const input = el.matches('input, textarea') ? el : el.querySelector('input.mud-input-slot, textarea.mud-input-slot');
+        if (!input) {
+            return JSON.stringify({ ok: false, error: 'Input element not found for id: ' + id });
+        }
+        const isDate = !!el.closest('.mud-picker') || !!input.closest('.mud-picker');
+        const isAuto = el.classList?.contains('mud-autocomplete') || !!input.closest('.mud-autocomplete');
+        if (input.disabled || (!isDate && input.readOnly)) {
+            return JSON.stringify({ ok: false, error: 'Field is disabled or read-only: ' + id });
+        }
+
+        if (input.type === 'checkbox') {
+            const norm = A.cleanText(String(value ?? '')).toLowerCase();
+            const truthy = ['true', '1', 'yes', 'on', 'بله'].includes(norm);
+            const falsy = ['false', '0', 'no', 'off', 'خیر'].includes(norm);
+            if (!truthy && !falsy) {
+                return JSON.stringify({ ok: false, error: `Invalid checkbox value '${value}'. Use true or false.` });
+            }
+            spot(input);
+            if (input.checked !== truthy) {
+                input.click();
+                await A.waitForSettle(300);
+            }
+            return JSON.stringify({ ok: true, id, fieldValue: input.checked ? 'true' : 'false' });
+        }
+
+        const strVal = value == null ? '' : String(value);
+        if (input.maxLength > 0 && strVal.length > input.maxLength) {
+            return JSON.stringify({ ok: false, error: `Value exceeds maxLength (${input.maxLength}).` });
+        }
+
+        const isPassword = (input.type || '').toLowerCase() === 'password'
+            || A.isSensitiveLabel(id) || A.isSensitiveLabel(input.name || '') || A.isSensitiveLabel(input.getAttribute('aria-label') || '');
+        spot(input);
+        input.focus();
+        A.setNativeInputValue(input, strVal);
+
+        if (isDate) {
+            input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+            await new Promise(r => requestAnimationFrame(r));
+            input.blur();
+            await A.waitForSettle(400);
+            return JSON.stringify({ ok: true, id, fieldValue: isPassword ? (input.value ? '(hidden)' : '') : input.value });
+        }
+
+        if (isAuto) {
+            await A.waitForSettle(400);
+            const items = Array.from(document.querySelectorAll('.mud-popover-open .mud-list-item')).filter(A.isVisible);
+            const q = A.cleanText(strVal).toLowerCase();
+            const match = items.find(i => A.cleanText(i.innerText).toLowerCase() === q)
+                || items.find(i => A.cleanText(i.innerText).toLowerCase().includes(q));
+            if (match) {
+                match.click();
+                await A.waitForSettle(400);
+            } else {
+                input.blur();
+                await A.waitForSettle(300);
+            }
+            return JSON.stringify({ ok: true, id, fieldValue: isPassword ? (input.value ? '(hidden)' : '') : input.value });
+        }
+
+        await new Promise(r => requestAnimationFrame(r));
+        input.blur();
+
+        await A.waitForSettle(400);
+        return JSON.stringify({ ok: true, id, fieldValue: isPassword ? (input.value ? '(hidden)' : '') : input.value });
+    }
+
+    async function openCombo(id) {
+        const el = A.resolveElement(id);
+        if (!el || !document.contains(el)) {
+            return JSON.stringify({ ok: false, error: 'Combo id not found: ' + id });
+        }
+        const target = el.querySelector('.mud-input-slot') || el;
+        target.click();
+        await A.waitForSettle(500);
+        const options = A.getOpenComboOptions();
+        return JSON.stringify({ ok: true, id, lookupOptions: options });
+    }
+
+    async function pickOption(optionTextOrIndex, multiSelect, extraOptions) {
+        const popovers = Array.from(document.querySelectorAll('.mud-popover-open')).filter(A.isVisible);
+        const getVisibleItems = () => {
+            const list = [];
+            popovers.forEach(p => {
+                p.querySelectorAll('.mud-list-item').forEach(item => {
+                    if (A.isVisible(item)) list.push(item);
+                });
+            });
+            return list;
+        };
+
+        const items = getVisibleItems();
+        if (items.length === 0) {
+            return JSON.stringify({ ok: false, error: 'No open combo options found. Call open_combo first.' });
+        }
+
+        const targets = Array.isArray(extraOptions) && extraOptions.length > 0
+            ? extraOptions
+            : [optionTextOrIndex];
+        const picked = [];
+
+        for (const rawTarget of targets) {
+            const currentItems = getVisibleItems();
+            const q = A.cleanText(String(rawTarget ?? '')).toLowerCase();
+            if (!q) continue;
+            let match = currentItems.find(i => A.cleanText(i.innerText).toLowerCase() === q);
+            if (!match && (typeof rawTarget === 'number' || /^\d+$/.test(String(rawTarget)))) {
+                const idx = Number(rawTarget) - 1;
+                if (idx >= 0 && idx < currentItems.length) match = currentItems[idx];
+            }
+            if (!match) match = currentItems.find(i => A.cleanText(i.innerText).toLowerCase().includes(q));
+            if (!match) {
+                return JSON.stringify({ ok: false, error: 'Option not found: ' + rawTarget, picked });
+            }
+            picked.push(A.cleanText(match.innerText));
+            match.click();
+            await A.waitForSettle(350);
+        }
+
+        if (picked.length === 0) {
+            return JSON.stringify({ ok: false, error: 'Option text or index is required.' });
+        }
+        if (multiSelect) {
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            await A.waitForSettle(300);
+        } else {
+            await A.waitForSettle(150);
+        }
+        return JSON.stringify({ ok: true, picked: picked.length === 1 ? picked[0] : picked });
+    }
+
+    async function closeCombo() {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await A.waitForSettle(300);
+        return JSON.stringify({ ok: true });
+    }
+
+    Object.assign(A, { setField, openCombo, pickOption, closeCombo });
+
+})();

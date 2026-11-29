@@ -6,6 +6,7 @@
 @inject AppText L
 @inject IJSRuntime JS
 @inject NavigationManager Nav
+@inject Microsoft.Extensions.Logging.ILogger<AgentPanel> Logger
 
 <div data-agent-enabled="@_enabled" data-agent-open="@Agent.IsDrawerOpen">
 @if (_enabled && Agent.IsRunning && !Agent.WaitingForPermission && !Agent.WaitingForUserAnswer)
@@ -321,6 +322,9 @@
     private bool _enabled;
     private bool _showHistory;
     private bool _isListening;
+    // Mirrors the JS-side generation counter only loosely: C# increments on explicit stop,
+    // JS increments on stopVoiceInput. Equality checks are best-effort staleness guards.
+    private int _voiceGeneration;
     private string _taskInput = string.Empty;
     private string _answerInput = string.Empty;
     private string _greeting = string.Empty;
@@ -412,6 +416,7 @@
     {
         if (_isListening)
         {
+            _voiceGeneration++; // invalidate current session so late onend callbacks are ignored
             _isListening = false;
             try { await JS.InvokeAsync<string>("crmAgentDriver.stopVoiceInput"); }
             catch (JSException) { /* ignore */ }
@@ -422,7 +427,16 @@
         {
             var res = await JS.InvokeAsync<string>("crmAgentDriver.startVoiceInput", _dotNetRef);
             if (res.Contains("\"started\":true", StringComparison.Ordinal))
+            {
                 _isListening = true;
+                try
+                {
+                    using var d = System.Text.Json.JsonDocument.Parse(res);
+                    if (d.RootElement.TryGetProperty("gen", out var g) && g.ValueKind == System.Text.Json.JsonValueKind.Number)
+                        _voiceGeneration = g.GetInt32();
+                }
+                catch (System.Text.Json.JsonException) { /* ignore */ }
+            }
         }
         catch (JSException) { _isListening = false; }
     }
@@ -464,8 +478,11 @@
     }
 
     [JSInvokable]
-    public void OnVoiceEnded()
+    public void OnVoiceEnded(int gen = 0)
     {
+        // With continuous recognition, onend can fire on silence/error while capture
+        // auto-restarts. Only flip to idle when the generation differs (explicit stop).
+        if (gen == _voiceGeneration) return;
         _interimPhrase = string.Empty;
         _isListening = false;
         _ = InvokeAsync(StateHasChanged);
@@ -586,7 +603,13 @@
         }
         catch (Exception ex) when (ex is JSException or System.Text.Json.JsonException)
         {
-            // Ignore corrupt or unavailable localStorage state on initial load
+            // Corrupt or unavailable localStorage state on initial load — treat as hydrated.
+            _hydratedDone = true;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Unexpected failure hydrating panel state; marking hydrated to avoid retry loop.");
+            _hydratedDone = true;
         }
         finally
         {
