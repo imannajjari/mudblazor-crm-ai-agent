@@ -87,8 +87,6 @@ public class AppText
         ["AGENT_STOPPED_ACTIONS"] = ("اقدامات انجام‌شده تا لحظه توقف:", "Actions performed before stopping:"),
         ["AGENT_EMPTY_REPLY"] = ("دستیار پاسخی برنگرداند. لطفاً دوباره تلاش کنید.", "The assistant did not return a reply. Please try again."),
         ["AGENT_CLOSE"] = ("بستن", "Close"),
-        ["AGENT_DOCK"] = ("چسباندن", "Dock"),
-        ["AGENT_FLOAT"] = ("شناور", "Float"),
         ["AGENT_EXPAND_PANEL"] = ("پنجره بزرگ‌تر", "Larger Window"),
         ["AGENT_COMPACT_PANEL"] = ("نمای جمع‌وجور", "Compact View"),
         ["AGENT_COLLAPSE_CHAT"] = ("مخفی کردن گفتگو", "Hide Chat"),

@@ -916,10 +916,10 @@ window.crmAgentDriver = (function () {
         } catch { /* ignore */ }
     }
 
-    // Reference useDockLayout PHONE_WIDTH=600: up to 600px the docked panel is a top strip,
-    // wider than that it is the right bar.
+    // Band under the appbar up to 1023px (this app's own long-standing breakpoint, wider
+    // than the reference PHONE_WIDTH=600 by user request: the right bar only above 1023px).
     function isPhone() {
-        return window.innerWidth <= 600;
+        return window.innerWidth <= 1023;
     }
 
     function measureAppbar() {

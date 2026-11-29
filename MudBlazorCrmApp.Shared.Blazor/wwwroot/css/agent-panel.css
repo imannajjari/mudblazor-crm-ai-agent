@@ -233,7 +233,7 @@ body.mud-application-dark-mode [data-agent-panel] {
 /* ── Docked layout, reference agentDock.scss (2026-11-29) ──────────────────
    The panel is docked by DEFAULT everywhere: a right bar under the app bar on
    desktop (the page shrinks by the bar width; its left edge is draggable), and a
-   strip under the app bar on a phone (<=600px) whose height follows its content.
+   band under the app bar up to 1023px whose height follows its content.
    The large movable window is a desktop-only opt-in (Expand button).
    crmAgentDriver.applyDockMode sets body.agent-dock-right / agent-dock-top;
    sizes live as CSS vars so a drag costs no Blazor round-trip. */

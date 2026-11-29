@@ -62,9 +62,9 @@
                                 </svg>
                             </button>
                         }
-                        @if (!_isPhone)
-                        {
-                            <button type="button" class="agent-icon-button"
+                        @* Reference hides Expand on phones; kept in every variant: the user
+                           works in ~1000px band-mode windows and wants the float escape.*@
+                        <button type="button" class="agent-icon-button"
                                     @onclick="ToggleExpand" title="@(_expanded ? L["AGENT_COMPACT_PANEL"] : L["AGENT_EXPAND_PANEL"])"
                                     aria-label="@(_expanded ? L["AGENT_COMPACT_PANEL"] : L["AGENT_EXPAND_PANEL"])"
                                     data-testid="@(_expanded ? "agent-compact" : "agent-expand")">
@@ -81,7 +81,6 @@
                                     </svg>
                                 }
                             </button>
-                        }
                         <button type="button" class="agent-icon-button"
                                 @onclick="ClosePanel" title="@L["AGENT_CLOSE"]" aria-label="@L["AGENT_CLOSE"]" data-testid="agent-close-btn">
                             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -338,13 +337,15 @@
     private const int CopiedChatFeedbackMs = 1200;
 
     // Reference dock model (2026-11-29): the panel is docked by default everywhere - a right bar
-    // on desktop, a strip under the app bar on a phone (<=600px). _expanded is the desktop-only
-    // opt-in to the large movable window. Sizes live only in JS (CSS vars + localStorage): a drag
-    // is never reverted by a Blazor round-trip.
+    // on wide screens, a band under the app bar up to 1023px (this app's own breakpoint, wider
+    // than the reference PHONE_WIDTH=600 per user request: their windows are ~1000px). _expanded
+    // is the desktop-only opt-in to the large movable window. Sizes live only in JS (CSS vars +
+    // localStorage): a drag is never reverted by a Blazor round-trip.
     private bool _expanded;
     private bool _isPhone;
     private bool _layoutDefaultPending;
     private bool _chatHidden;
+    private bool? _dockFromStorage;
     private string _interimPhrase = string.Empty;
     private (bool Open, bool Docked, bool Phone)? _chromeApplied;
 
@@ -441,7 +442,6 @@
             baseText = baseText.Trim();
             _taskInput = baseText.Length == 0 ? transcript.Trim() : $"{baseText} {transcript.Trim()}";
         }
-        if (isFinal) _isListening = false; // continuous recognition: keep listening until stopped
         _ = InvokeAsync(StateHasChanged);
     }
 
@@ -450,7 +450,6 @@
     {
         if (_disposed || isPhone == _isPhone) return;
         _isPhone = isPhone;
-        if (isPhone) _expanded = false; // the phone has no large form (reference)
         _ = InvokeAsync(async () =>
         {
             StateHasChanged();
@@ -536,6 +535,7 @@
                 try
                 {
                     _isPhone = await JS.InvokeAsync<bool>("crmAgentDriver.isPhone");
+                    if (_dockFromStorage.HasValue) _expanded = !_dockFromStorage.Value;
                     _layoutDefaultPending = false;
                     StateHasChanged();
                 }
@@ -560,7 +560,10 @@
     private async Task HydratePanelStateAsync()
     {
         _suppressSave = true;
-        _layoutDefaultPending = true; // resolved by a saved phone key below, or by isPhone once JS is ready
+        // isPhone is NEVER read from storage (review 2026-11-30, H1): a stale flag permanently
+        // desyncs Blazor from the live JS variant. The dock preference is applied after the live
+        // isPhone() resolves in OnAfterRenderAsync, so the phone clamp there can see it (M2).
+        _layoutDefaultPending = true;
         try
         {
             var raw = await JS.InvokeAsync<string>("crmAgentDriver.loadPanelState", "crm_agent_panel_state");
@@ -578,12 +581,7 @@
             if (root.TryGetProperty("open", out var oEl) && oEl.ValueKind == System.Text.Json.JsonValueKind.True)
                 Agent.IsDrawerOpen = true;
             if (root.TryGetProperty("dock", out var dkEl) && (dkEl.ValueKind == System.Text.Json.JsonValueKind.True || dkEl.ValueKind == System.Text.Json.JsonValueKind.False))
-                _expanded = !dkEl.GetBoolean();
-            if (root.TryGetProperty("phone", out var phEl) && (phEl.ValueKind == System.Text.Json.JsonValueKind.True || phEl.ValueKind == System.Text.Json.JsonValueKind.False))
-            {
-                _isPhone = phEl.GetBoolean();
-                _layoutDefaultPending = false;
-            }
+                _dockFromStorage = dkEl.GetBoolean();
 
             if (!_disposed) StateHasChanged();
             _hydratedDone = true;
@@ -630,8 +628,7 @@
                     open = Agent.IsDrawerOpen,
                     mode = Agent.Mode.ToString(),
                     draft = _taskInput,
-                    dock = !_expanded,
-                    phone = _isPhone
+                    dock = !_expanded
                 });
                 await JS.InvokeVoidAsync("crmAgentDriver.savePanelState", "crm_agent_panel_state", json);
             }
@@ -653,7 +650,6 @@
 
     private void ToggleExpand()
     {
-        if (_isPhone) return; // the phone strip has no large form (reference)
         _expanded = !_expanded;
         _layoutDefaultPending = false;
         _chatHidden = false;
@@ -684,6 +680,13 @@
     {
         var goal = _taskInput.Trim();
         if (string.IsNullOrEmpty(goal)) return;
+        if (_isListening) // the run starts: in-flight dictation must not refill the cleared draft (reference)
+        {
+            _isListening = false;
+            _interimPhrase = string.Empty;
+            try { await JS.InvokeAsync<string>("crmAgentDriver.stopVoiceInput"); }
+            catch (JSException) { /* ignore */ }
+        }
         _chatHidden = false; // a new task shows the conversation again (reference)
         _taskInput = string.Empty;
         await Agent.SendTaskAsync(goal);
