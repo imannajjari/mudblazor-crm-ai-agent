@@ -230,6 +230,64 @@ body.mud-application-dark-mode [data-agent-panel] {
     flex-direction: column;
 }
 
+/* ── Docked (minimal) layout (user request 2026-11-29) ───────────────────
+   crmAgentDriver.applyDockMode picks the variant at runtime: body.agent-dock-right
+   on wide screens (right rail; the page shrinks by the rail width) and
+   body.agent-dock-top on narrow screens (band under the app bar). The variant
+   is a body class rather than a media query so behaviour follows the stored
+   user preference and JS resize logic stays the single source of truth.
+   Sizes live as CSS vars so drag-adjusting costs no Blazor round-trip. */
+body.agent-dock-right { --agent-dock-w: 430px; }
+body.agent-dock-top { --agent-dock-h: 44vh; }
+
+body.agent-dock-right .mud-main-content { padding-right: var(--agent-dock-w, 430px); }
+/* MudBlazor offsets the fixed appbar BY padding-top on .mud-main-content, so the dock-top rule
+   must ADD the appbar height, not replace it (review 2026-11-29: content hid under the band). */
+body.agent-dock-top .mud-main-content { padding-top: calc(var(--agent-appbar-h, 64px) + var(--agent-dock-h, 44vh)); }
+
+/* Docked sits UNDER MudBlazor's drawer (z 1200) and dialogs (z 1300): this RTL app's nav drawer
+   opens from the physical right and page-level confirm dialogs must not be covered by the pinned
+   rail/band. Float mode keeps z 1450 above them. */
+.agent-floating-panel.agent-panel__body.agent-docked { z-index: 1100; }
+
+body.agent-dock-right .agent-panel__body.agent-docked {
+    top: var(--agent-appbar-h, 64px);
+    bottom: 0;
+    right: 0;
+    left: auto;
+    width: var(--agent-dock-w, 430px);
+    height: auto;
+    min-width: 0;
+    min-height: 0;
+    max-width: none;
+    max-height: none;
+    border-radius: 14px 0 0 14px;
+}
+
+body.agent-dock-top .agent-panel__body.agent-docked {
+    top: var(--agent-appbar-h, 64px);
+    left: 0;
+    right: 0;
+    bottom: auto;
+    width: 100%;
+    height: var(--agent-dock-h, 44vh);
+    min-width: 0;
+    min-height: 0;
+    max-width: none;
+    max-height: none;
+    border-radius: 0 0 14px 14px;
+}
+
+.agent-docked::before { border-radius: 0; }
+
+/* Only the width/height edge stays grabbable while docked; corner dragging makes no sense. */
+body.agent-dock-right .agent-docked .agent-resize-handle:not(.agent-resize-w),
+body.agent-dock-top .agent-docked .agent-resize-handle:not(.agent-resize-s) { display: none; }
+
+/* Minimal chrome: compact header, no drag affordance. */
+.agent-docked .agent-panel__header { padding: 6px 12px 4px; cursor: default; }
+.agent-docked .agent-panel__title { font-size: 15px; }
+
 .agent-panel__header {
     display: flex;
     justify-content: space-between;

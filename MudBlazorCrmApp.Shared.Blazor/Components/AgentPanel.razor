@@ -19,7 +19,7 @@
     var workingGroup = Agent.IsRunning && !Agent.WaitingForPermission && !Agent.WaitingForUserAnswer
         && views.Count > 0 && views[^1] is AgentStepGroupView;
     var workMode = AgentLogViewBuilder.CurrentMode(Agent.Entries, Agent.WaitingForUserAnswer || Agent.WaitingForPermission);
-    <MudPaper Class="agent-floating-panel agent-panel__body"
+    <MudPaper Class="@($"agent-floating-panel agent-panel__body{(_docked ? " agent-docked" : "")}")"
               data-agent-panel="true"
               data-drop-label="@L["AGENT_DROP_FILES"]"
               data-testid="agent-panel">
@@ -50,6 +50,10 @@
                             {
                                 @($"{L["AGENT_CHATS"]} ({Agent.SavedChats.Count})")
                             }
+                        </button>
+                        <button type="button" class="agent-button agent-button--outline"
+                                @onclick="ToggleDock" title="@(_docked ? L["AGENT_FLOAT"] : L["AGENT_DOCK"])" data-testid="agent-dock-toggle">
+                            @(_docked ? L["AGENT_FLOAT"] : L["AGENT_DOCK"])
                         </button>
                         <button type="button" class="agent-button agent-button--outline"
                                 @onclick="ClosePanel" title="@L["AGENT_CLOSE"]" data-testid="agent-close-btn">
@@ -280,13 +284,19 @@
     private const int MaxFilesPerPick = 5;
     private DotNetObjectReference<AgentPanel>? _dotNetRef;
     private bool _copiedChat;
-    private bool _hydratedFromStorage;
+    private bool _hydratedDone;
     private bool _suppressSave;
     private bool _disposed;
     private CancellationTokenSource? _stateSaveCts;
     private AgentLogList? _logList;
     private const int GreetingCount = 10;
     private const int CopiedChatFeedbackMs = 1200;
+
+    // Docked (minimal) layout: pinned right rail on desktop, band under the app bar on mobile.
+    // Sizes live only in JS (CSS vars + localStorage): a drag is never reverted by a Blazor round-trip.
+    private bool _docked;
+    private bool _dockedDefaultPending;
+    private bool _chromeApplied;
 
     private string PickGreeting()
     {
@@ -428,12 +438,14 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_enabled) return;
-        if (firstRender && !_hydratedFromStorage)
+        // Hydrate even if _enabled is still false at that moment (IsEnabledAsync can race with
+        // the auth provider), and retry until it succeeds: a swallowed JS-not-ready failure
+        // must not open the save gate (review 2026-11-29).
+        if (!_hydratedDone)
         {
-            _hydratedFromStorage = true;
             await HydratePanelStateAsync();
         }
+        if (!_enabled) return;
         if (Agent.IsDrawerOpen)
         {
             _dotNetRef ??= DotNetObjectReference.Create(this);
@@ -443,16 +455,41 @@
                 await JS.InvokeVoidAsync("crmAgentDriver.bindFileDrop", _dotNetRef);
             }
             catch (JSException) { /* JS not yet ready */ }
+            if (_dockedDefaultPending)
+            {
+                try
+                {
+                    _docked = await JS.InvokeAsync<bool>("crmAgentDriver.isNarrow");
+                    _dockedDefaultPending = false;
+                    StateHasChanged();
+                }
+                catch (JSException) { /* agentDriver.js not loaded yet; retry on next render */ }
+            }
+        }
+        var wantsChrome = Agent.IsDrawerOpen && _docked;
+        if (_chromeApplied != wantsChrome)
+        {
+            _chromeApplied = wantsChrome;
+            try
+            {
+                await JS.InvokeVoidAsync("crmAgentDriver.applyDockMode", wantsChrome);
+            }
+            catch (JSException) { /* JS not yet ready */ }
         }
     }
 
     private async Task HydratePanelStateAsync()
     {
         _suppressSave = true;
+        _dockedDefaultPending = true; // resolved by a saved dock key below, or by isNarrow once JS is ready
         try
         {
             var raw = await JS.InvokeAsync<string>("crmAgentDriver.loadPanelState", "crm_agent_panel_state");
-            if (string.IsNullOrWhiteSpace(raw)) return;
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                _hydratedDone = true;
+                return;
+            }
             using var doc = System.Text.Json.JsonDocument.Parse(raw);
             var root = doc.RootElement;
             if (root.TryGetProperty("draft", out var dEl) && dEl.ValueKind == System.Text.Json.JsonValueKind.String)
@@ -461,7 +498,14 @@
                 Agent.Mode = mode;
             if (root.TryGetProperty("open", out var oEl) && oEl.ValueKind == System.Text.Json.JsonValueKind.True)
                 Agent.IsDrawerOpen = true;
+            if (root.TryGetProperty("dock", out var dkEl) && (dkEl.ValueKind == System.Text.Json.JsonValueKind.True || dkEl.ValueKind == System.Text.Json.JsonValueKind.False))
+            {
+                _docked = dkEl.GetBoolean();
+                _dockedDefaultPending = false;
+            }
+
             if (!_disposed) StateHasChanged();
+            _hydratedDone = true;
         }
         catch (Exception ex) when (ex is JSException or System.Text.Json.JsonException)
         {
@@ -487,7 +531,9 @@
 
     private void SchedulePanelStateSave()
     {
-        if (_disposed || _suppressSave || Agent.SuppressStateSave) return;
+        // Never persist before hydration finished: OnInitialized (LoadChats) fires state changes,
+        // and saving those un-hydrated defaults overwrote the stored open/dock/mode before hydrate read them.
+        if (_disposed || _suppressSave || Agent.SuppressStateSave || !_hydratedDone) return;
         _stateSaveCts?.Cancel();
         _stateSaveCts?.Dispose();
         _stateSaveCts = new CancellationTokenSource();
@@ -497,12 +543,13 @@
             try
             {
                 await Task.Delay(300, token);
-                if (_disposed || _suppressSave || Agent.SuppressStateSave) return;
+                if (_disposed || _suppressSave || Agent.SuppressStateSave || !_hydratedDone) return;
                 var json = System.Text.Json.JsonSerializer.Serialize(new
                 {
                     open = Agent.IsDrawerOpen,
                     mode = Agent.Mode.ToString(),
-                    draft = _taskInput
+                    draft = _taskInput,
+                    dock = _docked
                 });
                 await JS.InvokeVoidAsync("crmAgentDriver.savePanelState", "crm_agent_panel_state", json);
             }
@@ -520,6 +567,13 @@
         {
             await Agent.LoadChatsAsync();
         }
+    }
+
+    private void ToggleDock()
+    {
+        _docked = !_docked;
+        _dockedDefaultPending = false;
+        SchedulePanelStateSave();
     }
 
     private async Task SelectChat(string chatKey)

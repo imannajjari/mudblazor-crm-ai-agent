@@ -591,6 +591,7 @@ window.crmAgentDriver = (function () {
             const dir = handle.dataset.resizeDir || '';
             handle.addEventListener('pointerdown', (e) => {
                 if (e.button !== 0) return;
+                if (panel.classList.contains('agent-docked')) { handleDockResize(e, panel, dir); return; }
                 e.preventDefault();
                 e.stopPropagation();
                 const rect = panel.getBoundingClientRect();
@@ -663,6 +664,7 @@ window.crmAgentDriver = (function () {
 
         handle.addEventListener('pointerdown', (e) => {
             if (e.button !== 0 || e.target.closest('button, input, select, a, .agent-resize-handle')) return;
+            if (panel.classList.contains('agent-docked')) return; // docked mode pins the panel
             e.preventDefault();
             const rect = panel.getBoundingClientRect();
             const startLeft = rect.left;
@@ -894,7 +896,99 @@ window.crmAgentDriver = (function () {
     }
 
     function savePanelState(key, value) {
-        try { localStorage.setItem(String(key), String(value)); } catch { /* storage quota/disabled */ }
+        // Merge instead of replace: dock sizes (dockW/dockH) are persisted from JS
+        // drag handlers and must survive Blazor saves that only send open/mode/draft/dock.
+        try {
+            let merged = String(value);
+            try {
+                const old = JSON.parse(localStorage.getItem(String(key)) || '{}');
+                merged = JSON.stringify(Object.assign(old, JSON.parse(String(value))));
+            } catch { /* non-JSON payload: store as-is */ }
+            localStorage.setItem(String(key), merged);
+        } catch { /* storage quota/disabled */ }
+    }
+
+    function mergePanelState(key, patch) {
+        try {
+            const cur = JSON.parse(localStorage.getItem(String(key)) || '{}');
+            Object.assign(cur, patch);
+            localStorage.setItem(String(key), JSON.stringify(cur));
+        } catch { /* ignore */ }
+    }
+
+    function isNarrow() {
+        return window.matchMedia('(max-width: 1023px)').matches;
+    }
+
+    function measureAppbar() {
+        const bar = document.querySelector('.mud-appbar');
+        const h = bar ? Math.round(bar.getBoundingClientRect().height) : 64;
+        document.body.style.setProperty('--agent-appbar-h', h + 'px');
+    }
+
+    // Called by AgentPanel after renders and on toggle: only the page-side chrome
+    // (body classes, CSS vars) — the panel's own agent-docked class is Blazor-rendered.
+    function applyDockMode(docked) {
+        measureAppbar();
+        const narrow = isNarrow();
+        document.body.classList.toggle('agent-dock-right', !!docked && !narrow);
+        document.body.classList.toggle('agent-dock-top', !!docked && narrow);
+        if (!docked) return;
+        // Seed sizes from persisted state only when never set: never clobber values the user
+        // drag-adjusted in JS (a Blazor round-trip would revert them, review 2026-11-29).
+        if (!document.body.style.getPropertyValue('--agent-dock-w') && !document.body.style.getPropertyValue('--agent-dock-h')) {
+            try {
+                const s = JSON.parse(localStorage.getItem('crm_agent_panel_state') || '{}');
+                if (Number.isFinite(s.dockW)) document.body.style.setProperty('--agent-dock-w', Math.round(Math.min(Math.max(s.dockW, 320), window.innerWidth * 0.6)) + 'px');
+                if (Number.isFinite(s.dockH)) document.body.style.setProperty('--agent-dock-h', Math.round(Math.min(Math.max(s.dockH, 25), 70)) + 'vh');
+            } catch { /* keep the CSS defaults */ }
+        }
+        const panel = document.querySelector('[data-testid="agent-panel"]');
+        if (panel) panel.style.cssText = ''; // a previous float drag left inline left/top/size behind
+    }
+
+    // Dragging the dock's width edge (desktop) / bottom edge (mobile) resizes the page gutter too,
+    // because both read the same --agent-dock-* vars.
+    function handleDockResize(e, panel, dir) {
+        const onTop = document.body.classList.contains('agent-dock-top');
+        if (onTop ? dir !== 's' : dir !== 'w') return;
+        const target = e.currentTarget ?? e.target; // currentTarget is null once dispatch ends
+        e.preventDefault();
+        e.stopPropagation();
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const rect = panel.getBoundingClientRect();
+        const startW = rect.width;
+        const startH = rect.height;
+        try { target.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+        function onMove(ev) {
+            if (onTop) {
+                const vh = window.innerHeight;
+                const h = Math.min(vh * 0.7, Math.max(vh * 0.25, startH + (ev.clientY - startY)));
+                document.body.style.setProperty('--agent-dock-h', (Math.round(h / vh * 100)) + 'vh');
+            } else {
+                const w = Math.min(window.innerWidth * 0.6, Math.max(320, startW - (ev.clientX - startX)));
+                document.body.style.setProperty('--agent-dock-w', Math.round(w) + 'px');
+            }
+        }
+        function onUp() {
+            try { target.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+            target.removeEventListener('pointermove', onMove);
+            target.removeEventListener('pointerup', onUp);
+            target.removeEventListener('pointercancel', onUp);
+            window.removeEventListener('blur', onUp);
+            const cs = getComputedStyle(document.body);
+            const w = parseFloat(cs.getPropertyValue('--agent-dock-w'));
+            const h = parseFloat(cs.getPropertyValue('--agent-dock-h'));
+            const patch = {};
+            if (Number.isFinite(w)) patch.dockW = w;
+            if (Number.isFinite(h)) patch.dockH = h;
+            mergePanelState('crm_agent_panel_state', patch);
+        }
+        target.addEventListener('pointermove', onMove);
+        target.addEventListener('pointerup', onUp);
+        target.addEventListener('pointercancel', onUp);
+        window.addEventListener('blur', onUp);
     }
 
     function loadPanelState(key) {
@@ -1137,6 +1231,9 @@ window.crmAgentDriver = (function () {
         savePanelState,
         loadPanelState,
         clearPanelState,
+        mergePanelState,
+        isNarrow,
+        applyDockMode,
         bindFileDrop
     };
     for (const key of Object.keys(api)) {
@@ -1153,5 +1250,11 @@ window.crmAgentDriver = (function () {
             } catch { return res; }
         };
     }
+    window.addEventListener('resize', () => {
+        measureAppbar();
+        const docked = document.body.classList.contains('agent-dock-right') || document.body.classList.contains('agent-dock-top');
+        if (docked) applyDockMode(true); // crossing the breakpoint re-picks the variant; sizes stay
+    });
+
     return api;
 })();

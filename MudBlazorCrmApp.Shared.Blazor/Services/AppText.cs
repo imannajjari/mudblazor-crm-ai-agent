@@ -87,6 +87,8 @@ public class AppText
         ["AGENT_STOPPED_ACTIONS"] = ("اقدامات انجام‌شده تا لحظه توقف:", "Actions performed before stopping:"),
         ["AGENT_EMPTY_REPLY"] = ("دستیار پاسخی برنگرداند. لطفاً دوباره تلاش کنید.", "The assistant did not return a reply. Please try again."),
         ["AGENT_CLOSE"] = ("بستن", "Close"),
+        ["AGENT_DOCK"] = ("چسباندن", "Dock"),
+        ["AGENT_FLOAT"] = ("شناور", "Float"),
         ["AGENT_EMPTY_STATE"] = ("می‌توانید درباره صفحه فعلی، جابه‌جایی بین بخش‌ها یا وضعیت CRM سوال بپرسید.", "Ask about the current screen, navigate between pages, or inspect CRM info."),
         ["AGENT_STATS_FORMAT"] = ("فراخوانی: {0} | ورودی: {1} | خروجی: {2}", "Calls: {0} | In: {1} | Out: {2}"),
         ["AGENT_STATS_COST_FORMAT"] = (" | هزینه: ${0:0.0000}", " | Cost: ${0:0.0000}"),
