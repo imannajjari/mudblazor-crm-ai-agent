@@ -162,19 +162,23 @@ body.mud-application-dark-mode [data-agent-panel] {
    so this rule must stay after .agent-panel__body and out-specify it
    (.agent-panel__body's relative/100% sizing describes the reference's inner box). */
 
+/* Hit areas are deliberately generous: the panel clips children to its 20px border-radius
+   (overflow:hidden), so a small corner square is shaved to a 2-3px sliver and corners feel
+   broken (user feedback 2026-11-29). SE used to say `left: 0`, leaving the true bottom-right
+   corner with no handle at all. */
 .agent-resize-handle {
     position: absolute;
     z-index: 12;
     touch-action: none;
 }
-.agent-resize-n  { top: 0; left: 12px; right: 12px; height: 6px; cursor: ns-resize; }
-.agent-resize-s  { bottom: 0; left: 12px; right: 12px; height: 6px; cursor: ns-resize; }
-.agent-resize-e  { top: 12px; bottom: 12px; right: 0; width: 6px; cursor: ew-resize; }
-.agent-resize-w  { top: 12px; bottom: 12px; left: 0; width: 6px; cursor: ew-resize; }
-.agent-resize-nw { top: 0; left: 0; width: 12px; height: 12px; cursor: nwse-resize; z-index: 13; }
-.agent-resize-ne { top: 0; right: 0; width: 12px; height: 12px; cursor: nesw-resize; z-index: 13; }
-.agent-resize-sw { bottom: 0; left: 0; width: 12px; height: 12px; cursor: nesw-resize; z-index: 13; }
-.agent-resize-se { bottom: 0; left: 0; width: 12px; height: 12px; cursor: nwse-resize; z-index: 13; }
+.agent-resize-n  { top: 0; left: 20px; right: 20px; height: 10px; cursor: ns-resize; }
+.agent-resize-s  { bottom: 0; left: 20px; right: 20px; height: 10px; cursor: ns-resize; }
+.agent-resize-e  { top: 20px; bottom: 20px; right: 0; width: 10px; cursor: ew-resize; }
+.agent-resize-w  { top: 20px; bottom: 20px; left: 0; width: 10px; cursor: ew-resize; }
+.agent-resize-nw { top: 0; left: 0; width: 24px; height: 24px; cursor: nwse-resize; z-index: 13; }
+.agent-resize-ne { top: 0; right: 0; width: 24px; height: 24px; cursor: nesw-resize; z-index: 13; }
+.agent-resize-sw { bottom: 0; left: 0; width: 24px; height: 24px; cursor: nesw-resize; z-index: 13; }
+.agent-resize-se { bottom: 0; right: 0; width: 24px; height: 24px; cursor: nwse-resize; z-index: 13; }
 
 .agent-panel__body {
     display: flex;
@@ -195,7 +199,9 @@ body.mud-application-dark-mode [data-agent-panel] {
     position: relative;
 }
 
-/* Accent bar across the top of the panel so it is immediately recognisable as the assistant. */
+/* Accent bar across the top of the panel so it is immediately recognisable as the assistant.
+   pointer-events:none: it used to sit (z-index 14) over the top edge/corner resize handles and
+   swallowed their pointerdowns. */
 .agent-panel__body::before {
     content: '';
     position: absolute;
@@ -204,7 +210,8 @@ body.mud-application-dark-mode [data-agent-panel] {
     right: 0;
     height: 4px;
     background: var(--agent-accent);
-    z-index: 14;
+    z-index: 11;
+    pointer-events: none;
     border-radius: 20px 20px 0 0;
 }
 
