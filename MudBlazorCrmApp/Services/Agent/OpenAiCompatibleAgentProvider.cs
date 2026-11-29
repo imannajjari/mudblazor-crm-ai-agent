@@ -120,14 +120,18 @@ public sealed class OpenAiCompatibleAgentProvider(
 
             // A tool call cut off at max_tokens arrives as broken argument JSON; report the
             // truncation to the loop instead of feeding corrupted tool arguments back to the model.
+            // A model server whose tool parser cannot read the half-written call returns it as plain
+            // text instead of tool_calls, and a reasoning model that spends the whole budget thinking
+            // returns no text at all — both are equally unusable and make the model loop.
             var finishReason = choice.TryGetProperty("finish_reason", out var fr) ? fr.GetString() : null;
-            if (finishReason == "length" &&
-                messageEl.TryGetProperty("tool_calls", out var tcs) &&
-                tcs.ValueKind == JsonValueKind.Array && tcs.GetArrayLength() > 0)
+            var hasToolCalls = messageEl.TryGetProperty("tool_calls", out var tcs) &&
+                tcs.ValueKind == JsonValueKind.Array && tcs.GetArrayLength() > 0;
+            if (finishReason == "length" && (hasToolCalls || IsUnusableCutOffText(
+                    messageEl.TryGetProperty("content", out var contentEl) ? contentEl.GetString() : null)))
             {
-                logger.LogWarning("Model tool-call output was truncated at max_tokens={MaxTokens}.", options.MaxTokens);
+                logger.LogWarning("Model output was truncated at max_tokens={MaxTokens}.", options.MaxTokens);
                 return new LlmCallResult(null, usage,
-                    "Model output was cut off by the token limit while writing a tool call; raise Agent:MaxTokens or narrow the step.");
+                    "Model output was cut off by the token limit; raise Agent:MaxTokens or narrow the step.");
             }
 
             return new LlmCallResult(messageEl.GetRawText(), usage, null);
@@ -139,5 +143,12 @@ public sealed class OpenAiCompatibleAgentProvider(
             logger.LogError(ex, "Model server returned an unreadable body.");
             return new LlmCallResult(null, new AgentUsageModel(), "Model server returned an unreadable response.");
         }
+    }
+
+    private static bool IsUnusableCutOffText(string? content)
+    {
+        return string.IsNullOrWhiteSpace(content)
+            || content.Contains("<tool_call>", StringComparison.Ordinal)
+            || content.Contains("<function=", StringComparison.Ordinal);
     }
 }

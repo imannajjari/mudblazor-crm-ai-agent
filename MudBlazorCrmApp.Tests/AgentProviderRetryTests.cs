@@ -154,6 +154,45 @@ public class AgentProviderRetryTests
         Assert.Contains("partial answer", result.AssistantJson);
     }
 
+    // Ported from RTProSL_git5 provider retry tests (2026-11-29): a tool call the model
+    // server leaked as plain text, and a thinking-only truncation, are both unusable output.
+    [Fact]
+    public async Task OpenAi_TruncatedToolCallLeakedAsPlainText_ReturnsTruncationError()
+    {
+        const string body = """
+            {"choices":[{"message":{"role":"assistant","content":"<tool_call> <function=click_action> <parameter=id> TOOL_BOX_CAN"},"finish_reason":"length"}]}
+            """;
+        var (provider, handler) = OpenAiPair([HttpStatusCode.OK], [body]);
+        var result = await provider.CompleteAsync([UserMsg], null, CancellationToken.None);
+        Assert.Equal(1, handler.Calls);
+        Assert.NotNull(result.Error);
+        Assert.Contains("cut off by the token limit", result.Error);
+    }
+
+    [Fact]
+    public async Task OpenAi_TruncatedWithNoTextBecauseThinking_ReturnsTruncationError()
+    {
+        const string body = """
+            {"choices":[{"message":{"role":"assistant","content":"","reasoning_content":"thinking"},"finish_reason":"length"}]}
+            """;
+        var (provider, _) = OpenAiPair([HttpStatusCode.OK], [body]);
+        var result = await provider.CompleteAsync([UserMsg], null, CancellationToken.None);
+        Assert.NotNull(result.Error);
+        Assert.Contains("cut off by the token limit", result.Error);
+    }
+
+    [Fact]
+    public async Task OpenAi_UnparsedToolTextNotCutOff_IsPassedThrough()
+    {
+        const string body = """
+            {"choices":[{"message":{"role":"assistant","content":"<tool_call> <function=click_action></function></tool_call>"},"finish_reason":"stop"}]}
+            """;
+        var (provider, _) = OpenAiPair([HttpStatusCode.OK], [body]);
+        var result = await provider.CompleteAsync([UserMsg], null, CancellationToken.None);
+        Assert.Null(result.Error);
+        Assert.NotNull(result.AssistantJson);
+    }
+
     [Fact]
     public async Task Anthropic_Retries529_ThenSucceeds()
     {
@@ -276,7 +315,7 @@ public class AgentProviderRetryTests
     }
 
     [Fact]
-    public async Task OpenAi_GatewayNullsToolCalls_DoesNotThrow()
+    public async Task OpenAi_GatewayNullsToolCalls_DoesNotThrowButIsCutOff()
     {
         // Real gateways (LiteLLM) emit "tool_calls": null and "content": null shapes.
         const string body = """
@@ -287,8 +326,9 @@ public class AgentProviderRetryTests
         var result = await provider.CompleteAsync([UserMsg], null, CancellationToken.None);
 
         Assert.Equal(1, handler.Calls);
-        Assert.Null(result.Error); // not treated as tool truncation; passed through
-        Assert.Contains("reasoning_content", result.AssistantJson);
+        // Parsing must not throw; but a length-cutoff reply with no text is unusable (see
+        // IsUnusableCutOffText), so it is reported as truncation instead of passed through.
+        Assert.Contains("cut off by the token limit", result.Error);
     }
 
     [Fact]
