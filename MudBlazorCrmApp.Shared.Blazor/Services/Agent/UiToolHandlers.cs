@@ -28,7 +28,7 @@ public interface IAgentUiHost
     (string Url, bool InDialog) ReadUrlAndDialog(string snapshotJson);
     (string Text, string Risk) LookupAction(string snapshotJson, string id);
     string LookupFieldLabel(string snapshotJson, string id);
-    bool EvaluateSaveIncomplete(string clickResultJson, string snapshotJson, bool wasInDialog, string risk);
+    bool EvaluateSaveIncomplete(string clickResultJson, string snapshotJson, bool wasInDialog, string risk, string? previousTitle = null);
     string Translate(string key);
     string LookupTerm(string term);
     JsonNode? TryParseNode(string json);
@@ -247,9 +247,20 @@ public sealed class ClickActionHandler : IUiToolHandler
         if (replacedDeleteErr != null)
             return new(JsonSerializer.Serialize(new { ok = false, blocked = true, reason = replacedDeleteErr }), false, null, ctx.CurrentSnapshotJson);
 
-        var repeatAddErr = ctx.Safety.CheckRepeatAdd();
+        // Only treat the duplicate-add guard as applicable to add/save-like actions; other
+        // clicks (confirm dialogs, navigation, verification) must not be blocked, and they
+        // also clear the just-saved flag since the task has moved on.
+        var isAddLike = !string.IsNullOrWhiteSpace(actionText) && (
+            actionText.Contains("add", StringComparison.OrdinalIgnoreCase) ||
+            actionText.Contains("new", StringComparison.OrdinalIgnoreCase) ||
+            actionText.Contains("\u062c\u062f\u06cc\u062f") ||   // جدید
+            actionText.Contains("\u0627\u0641\u0632\u0648\u062f\u0646") || // افزودن
+            actionText.Contains("\u0630\u062e\u06cc\u0631\u0647")); // ذخیره
+        var repeatAddErr = isAddLike ? ctx.Safety.CheckRepeatAdd() : null;
         if (repeatAddErr != null)
             return new(JsonSerializer.Serialize(new { ok = false, blocked = true, reason = repeatAddErr }), false, null, ctx.CurrentSnapshotJson);
+        if (!isAddLike && ctx.Safety.JustSavedNewRecord)
+            ctx.Safety.ClearJustSavedNewRecord();
 
         var wrongRecordErr = ctx.Safety.CheckWrongRecord(ctx.CurrentSnapshotJson, targetName);
         if (wrongRecordErr != null)
@@ -288,11 +299,20 @@ public sealed class ClickActionHandler : IUiToolHandler
             return new(JsonSerializer.Serialize(new { ok = false, blocked = true, deleteRefused = risk == "destructive", reason = blockReason }), false, null, ctx.CurrentSnapshotJson);
         }
 
+        string? prevDialogTitle = null;
+        try
+        {
+            using var prevDoc = System.Text.Json.JsonDocument.Parse(ctx.CurrentSnapshotJson);
+            if (prevDoc.RootElement.TryGetProperty("title", out var pt) && pt.ValueKind == System.Text.Json.JsonValueKind.String)
+                prevDialogTitle = pt.GetString();
+        }
+        catch (System.Text.Json.JsonException) { /* ignore */ }
+
         var res = await ctx.Host.InvokeDriverStringAsync("clickAction", ct, id);
         var targetNote = string.IsNullOrWhiteSpace(targetName) ? "" : $" ({targetName})";
         ctx.Ledger.Add($"کلیک دکمه|{actionText}{targetNote} [{risk}]");
         var snap = await ctx.Host.CaptureSnapshotAsync(ct);
-        var saveDidNotComplete = ctx.Host.EvaluateSaveIncomplete(res, snap, wasInDialog, risk);
+        var saveDidNotComplete = ctx.Host.EvaluateSaveIncomplete(res, snap, wasInDialog, risk, prevDialogTitle);
         var (_, nowInDialog) = ctx.Host.ReadUrlAndDialog(snap);
         if (wasInDialog && !nowInDialog)
         {

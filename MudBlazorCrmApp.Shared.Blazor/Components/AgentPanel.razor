@@ -321,6 +321,7 @@
     private bool _enabled;
     private bool _showHistory;
     private bool _isListening;
+    private int _voiceGeneration;
     private string _taskInput = string.Empty;
     private string _answerInput = string.Empty;
     private string _greeting = string.Empty;
@@ -412,6 +413,7 @@
     {
         if (_isListening)
         {
+            _voiceGeneration++; // invalidate current session so late onend callbacks are ignored
             _isListening = false;
             try { await JS.InvokeAsync<string>("crmAgentDriver.stopVoiceInput"); }
             catch (JSException) { /* ignore */ }
@@ -422,7 +424,16 @@
         {
             var res = await JS.InvokeAsync<string>("crmAgentDriver.startVoiceInput", _dotNetRef);
             if (res.Contains("\"started\":true", StringComparison.Ordinal))
+            {
                 _isListening = true;
+                try
+                {
+                    using var d = System.Text.Json.JsonDocument.Parse(res);
+                    if (d.RootElement.TryGetProperty("gen", out var g) && g.ValueKind == System.Text.Json.JsonValueKind.Number)
+                        _voiceGeneration = g.GetInt32();
+                }
+                catch (System.Text.Json.JsonException) { /* ignore */ }
+            }
         }
         catch (JSException) { _isListening = false; }
     }
@@ -464,8 +475,11 @@
     }
 
     [JSInvokable]
-    public void OnVoiceEnded()
+    public void OnVoiceEnded(int gen = 0)
     {
+        // With continuous recognition, onend can fire on silence/error while capture
+        // auto-restarts. Only flip to idle when the generation differs (explicit stop).
+        if (gen == _voiceGeneration) return;
         _interimPhrase = string.Empty;
         _isListening = false;
         _ = InvokeAsync(StateHasChanged);
@@ -584,9 +598,11 @@
             if (!_disposed) StateHasChanged();
             _hydratedDone = true;
         }
-        catch (Exception ex) when (ex is JSException or System.Text.Json.JsonException)
+        catch (Exception)
         {
-            // Ignore corrupt or unavailable localStorage state on initial load
+            // Ignore corrupt or unavailable localStorage state on initial load; mark hydrated
+            // so a non-JS/JSON failure does not retry hydration on every subsequent render.
+            _hydratedDone = true;
         }
         finally
         {

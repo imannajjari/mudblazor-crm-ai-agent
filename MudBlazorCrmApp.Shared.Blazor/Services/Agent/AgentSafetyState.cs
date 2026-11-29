@@ -43,6 +43,7 @@ public sealed partial class AgentSafetyState
     public void MarkSaved() => HasUnsavedChanges = false;
     /// <summary>Marks that a record was just added (dialog save that closed the dialog).</summary>
     public void MarkJustSavedNewRecord() => JustSavedNewRecord = true;
+    public void ClearJustSavedNewRecord() => JustSavedNewRecord = false;
     public void MarkRead() => HasReadBeforeDelete = true;
     public void MarkDeleteRefused() => DeleteRefused = true;
     public void MarkFileSaveConfirmed() => HasAskedFileSaveConfirm = true;

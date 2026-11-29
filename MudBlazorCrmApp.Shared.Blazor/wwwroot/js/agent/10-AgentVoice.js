@@ -43,11 +43,11 @@
             rec.onerror = (ev) => safeInvoke('OnVoiceError', ev?.error || 'voice_error');
             rec.onend = () => {
                 if (gen === A._state.voiceGeneration) A._state.activeRecognition = null;
-                safeInvoke('OnVoiceEnded');
+                safeInvoke('OnVoiceEnded', gen);
             };
             A._state.activeRecognition = rec;
             rec.start();
-            return JSON.stringify({ supported: true, started: true });
+            return JSON.stringify({ supported: true, started: true, gen });
         } catch (err) {
             return JSON.stringify({ supported: true, started: false, error: err?.message || 'Voice start failed.' });
         }

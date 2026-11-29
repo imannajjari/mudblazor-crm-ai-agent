@@ -273,7 +273,7 @@ public sealed class AgentUiToolDispatcher(
         return id;
     }
 
-    public bool EvaluateSaveIncomplete(string clickResultJson, string snapshotJson, bool wasInDialog, string risk)
+    public bool EvaluateSaveIncomplete(string clickResultJson, string snapshotJson, bool wasInDialog, string risk, string? previousTitle = null)
     {
         if (risk is not ("save" or "destructive")) return false;
         try
@@ -291,16 +291,24 @@ public sealed class AgentUiToolDispatcher(
             // all fields are empty/blank, the save completed regardless of animation.
             if (wasInDialog && stillInDialog && !hasErrors)
             {
-                var allFieldsEmpty = root.TryGetProperty("fields", out var fArr) && fArr.ValueKind == JsonValueKind.Array
-                    ? fArr.EnumerateArray().All(f =>
+                if (root.TryGetProperty("fields", out var fArr) && fArr.ValueKind == JsonValueKind.Array)
+                {
+                    var fields = fArr.EnumerateArray().ToArray();
+                    if (fields.Length > 0 && fields.All(f =>
                     {
                         var val = f.TryGetProperty("value", out var vEl) && vEl.ValueKind == JsonValueKind.String
                             ? vEl.GetString() : null;
                         return string.IsNullOrWhiteSpace(val);
-                    })
-                    : false;
-                if (allFieldsEmpty)
-                    return false; // Dialog may still animate, but fields are reset → save succeeded
+                    }))
+                    {
+                        var currentTitle = root.TryGetProperty("title", out var tEl) && tEl.ValueKind == JsonValueKind.String
+                            ? tEl.GetString() : null;
+                        var titleChanged = previousTitle is null
+                            || !string.Equals(currentTitle, previousTitle, StringComparison.OrdinalIgnoreCase);
+                        if (titleChanged)
+                            return false; // Dialog may still animate, but fields are reset - save succeeded
+                    }
+                }
             }
 
             return (wasInDialog && stillInDialog) || hasErrors;
