@@ -8,15 +8,17 @@
 
 /* ── Theme tokens (reference agentTheme.scss) ─────────────────────── */
 [data-agent-panel] {
-    --agent-surface: var(--mud-palette-surface, #ffffff);
-    --agent-footer: #f0f2f5;
-    --agent-border: var(--mud-palette-lines-default, rgba(0, 0, 0, 0.12));
+    /* Surface is deliberately darker than the app's white MudPaper so the panel reads as a
+       separate floating object on the page (user feedback 2026-11-29). */
+    --agent-surface: #f4f6fa;
+    --agent-footer: #e6e9f0;
+    --agent-border: rgba(23, 29, 44, 0.40);
     --agent-text: var(--mud-palette-text-primary, #212121);
     --agent-strong: #111111;
     --agent-muted: var(--mud-palette-text-secondary, #666666);
     --agent-button-bg: var(--mud-palette-primary, #594ae2);
     --agent-button-fg: #ffffff;
-    --agent-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+    --agent-shadow: 0 10px 34px rgba(15, 20, 35, 0.30);
     --agent-divider: var(--mud-palette-lines-default, rgba(0, 0, 0, 0.12));
     --agent-error: #c62828;
     --agent-warn: #b26a00;
@@ -27,20 +29,20 @@
     --agent-card-done: #e8f5e9;
     --agent-card-ask: #fff8e1;
     --agent-card-error: #fdecea;
-    --agent-card-inner: #f3f4f6;
+    --agent-card-inner: #ffffff;
     --agent-accent: var(--mud-palette-primary, #594ae2);
 }
 
 body.mud-application-dark-mode [data-agent-panel] {
-    --agent-surface: #2f2f2f;
-    --agent-footer: #484848;
-    --agent-border: #6c6c6c;
+    --agent-surface: #26272b;
+    --agent-footer: #42464d;
+    --agent-border: #8b909a;
     --agent-text: #e0e0e0;
     --agent-strong: #ffffff;
     --agent-muted: #a8a8a8;
     --agent-button-bg: #e0e0e0;
     --agent-button-fg: #2f2f2f;
-    --agent-shadow: 0 8px 28px #000a;
+    --agent-shadow: 0 10px 34px #000c;
     --agent-divider: #484848;
     --agent-error: #ff8a8a;
     --agent-warn: #ffd27a;
@@ -51,7 +53,7 @@ body.mud-application-dark-mode [data-agent-panel] {
     --agent-card-done: #233226;
     --agent-card-ask: #3a3426;
     --agent-card-error: #3a2626;
-    --agent-card-inner: #262626;
+    --agent-card-inner: #33363d;
     --agent-accent: var(--mud-palette-primary, #9d8cff);
 }
 
@@ -182,8 +184,9 @@ body.mud-application-dark-mode [data-agent-panel] {
     height: 100%;
     background: var(--agent-surface);
     border-radius: 20px;
-    /* The outline is an inset shadow, not a border: a border sits outside the resize handles' area. */
-    box-shadow: inset 0 0 0 1px var(--agent-border), var(--agent-shadow) !important;
+    /* The outline is an inset shadow, not a border: a border sits outside the resize handles' area.
+       2px + a dark ring token: a 1px line of lines-default vanished against the white page (user feedback). */
+    box-shadow: inset 0 0 0 2px var(--agent-border), var(--agent-shadow) !important;
     overflow: hidden;
     font-family: inherit;
     font-size: 14px;
