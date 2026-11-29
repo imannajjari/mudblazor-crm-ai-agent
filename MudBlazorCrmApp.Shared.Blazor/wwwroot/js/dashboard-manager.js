@@ -160,6 +160,52 @@ export function init(containerSelector, dotNetHelperRef, layoutData) {
             moveHandle.style.cursor = 'move';
         }
     });
+
+    // Agent tool bridge (move_dashboard_card): only alive while a dashboard is mounted.
+    window.__crmDashboardSwapCards = swapCards;
+}
+
+// Programmatic card swap for the agent (it cannot perform a physical drag): each card
+// takes the other's slot through the same gridstack instance a manual drag drives, and
+// the grid's own 'change' event persists the layout exactly like a real drag does.
+function findCardNode(key) {
+    if (!grid || !key) return null;
+    const needle = String(key).trim().toLowerCase();
+    if (!needle) return null;
+    const byId = grid.engine.nodes.find(n => String(n.id || '').toLowerCase() === needle);
+    if (byId) return byId;
+    const items = Array.from(document.querySelectorAll('.grid-stack-item'));
+    const titleOf = item => {
+        const t = item.querySelector('.card-title');
+        return (t ? t.textContent : '').trim().toLowerCase();
+    };
+    for (const pass of [(t, k) => t === k, (t, k) => t.includes(k) || k.includes(t)]) {
+        for (const item of items) {
+            if (!pass(titleOf(item), needle)) continue;
+            const node = grid.engine.nodes.find(n => String(n.id) === item.getAttribute('gs-id'));
+            if (node) return node;
+        }
+    }
+    return null;
+}
+
+export function swapCards(a, b) {
+    if (!grid) return JSON.stringify({ ok: false, reason: 'The dashboard grid is not active on this screen. Open the CRM dashboard first.' });
+    const na = findCardNode(a);
+    const nb = findCardNode(b);
+    if (!na || !nb) {
+        const missing = !na ? a : b;
+        const titles = Array.from(document.querySelectorAll('.grid-stack-item .card-title')).map(e => e.textContent.trim());
+        return JSON.stringify({ ok: false, reason: `Card '${missing}' was not found on the dashboard. Available cards: ${titles.join(', ')}` });
+    }
+    if (na === nb) return JSON.stringify({ ok: false, reason: 'Both names resolved to the same card; pick two different cards.' });
+    const rectA = { x: na.x, y: na.y, w: na.w, h: na.h };
+    const rectB = { x: nb.x, y: nb.y, w: nb.w, h: nb.h };
+    grid.batchUpdate();
+    grid.update(na.el, rectB);
+    grid.update(nb.el, rectA);
+    grid.batchUpdate(false); // commit: re-renders the cards and fires 'change' -> OnLayoutUpdatedFromJS saves the layout
+    return JSON.stringify({ ok: true, a: { id: na.id, ...rectB }, b: { id: nb.id, ...rectA } });
 }
 
 // Function to set up event delegation for delete buttons
@@ -220,6 +266,7 @@ export function destroy() {
         grid.destroy();
         grid = null;
     }
+    delete window.__crmDashboardSwapCards;
     // Clean up event listener
     document.removeEventListener('click', handleDeleteClick);
     dotNetHelper = null;

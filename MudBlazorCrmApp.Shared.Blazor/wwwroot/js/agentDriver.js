@@ -1261,6 +1261,15 @@ window.crmAgentDriver = (function () {
         } catch { return 'fp:na'; }
     }
 
+    // Dashboard card swap (move_dashboard_card): the grid lives in dashboard-manager.js,
+    // which exposes the bridge only while a dashboard is mounted.
+    function swapDashboardCards(card, otherCard) {
+        const swap = window.__crmDashboardSwapCards;
+        if (typeof swap !== 'function')
+            return JSON.stringify({ ok: false, reason: 'No dashboard grid is active on the current screen. Use go_to_page to open the CRM dashboard first.' });
+        return swap(card, otherCard);
+    }
+
     const api = {
         captureSnapshot,
         captureVisibleText,
@@ -1277,6 +1286,7 @@ window.crmAgentDriver = (function () {
         restoreFilters,
         sortGrid,
         rightClick,
+        swapDashboardCards,
         scanMenus,
         scanContextMenu,
         scanTabs,

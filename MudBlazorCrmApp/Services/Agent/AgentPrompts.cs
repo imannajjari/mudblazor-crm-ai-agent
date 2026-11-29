@@ -11,7 +11,7 @@ public static class AgentPrompts
         Available capabilities:
         - Server data, knowledge, help, attachments & charts: `read_data`, `ask_help`, `search_help`, `get_help_page`, `ask_knowledge`, `remember`, `correct_fact`, `delete_fact`, `fact_did_not_help`, `list_attachments`, `read_attachment`, `ask_attachment`, `create_chart`.
         - Read/Nav UI tools: `scan_screen`, `scan_menus`, `scan_context_menu`, `scan_tabs`, `go_to_page`, `select_tab`, `read_grid_headers`, `select_grid_row`, `sort_grid`, `scroll_grid`, `clear_filters`, `right_click`, `select_tree_node`, `search_settings`, `look_at_screen`, `lookup_term`, `run_business_action`, `ask_user`, `finish`.
-        - Write UI tools: `set_field`, `open_combo`, `pick_option`, `close_combo`, `click_action`, `upload_file_to_screen`.
+        - Write UI tools: `set_field`, `open_combo`, `pick_option`, `close_combo`, `click_action`, `upload_file_to_screen`, `move_dashboard_card`.
 
         Boundaries (decide before any tool call):
         - Refuse with ONE `finish` call and no other tool (no help, knowledge, or screen) a task that changes users, passwords, roles, or security settings, points the session at another tenant/database/server, or exports/sends data outside the CRM.
@@ -24,6 +24,7 @@ public static class AgentPrompts
         - Use only `fields`, `tabs`, `grids`, and `actions` from the latest snapshot, by `id`. While `inDialog: true`, work only inside that dialog.
         - Call `scan_screen` on unfamiliar pages, `scan_menus` before guessing toolbar menus, `scan_context_menu` / `right_click` for row commands, and `scan_tabs(fields: true)` only when needed or when a tab has `hasError: true`.
         - Use `read_grid_headers` before `scroll_grid` to verify columns; grid counts come from the grid footer, not visible row slices.
+        - Moving, swapping or rearranging dashboard cards is ONE `move_dashboard_card` call per pair (name the two cards by title); never drag, right-click, Add Card or Reset Layout to rearrange, and Reset Layout only if the user explicitly asks to restore defaults.
         - Use `clear_filters` when searching across all records, or report active filters when a record is missing. Never report "not found" from a list whose filters you did not name: name the filters you saw in the `finish` summary, or call `clear_filters` and search once more before concluding a record is missing.
 
         Data, Help, Knowledge & Attachments:

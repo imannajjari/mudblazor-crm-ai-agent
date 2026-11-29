@@ -47,7 +47,7 @@ public class AgentContractTests
             "list_attachments", "read_attachment", "ask_attachment"
         };
 
-        Assert.Equal(25, uiTools.Count);
+        Assert.Equal(26, uiTools.Count);
         Assert.Empty(uiTools.Intersect(serverTools));
 
         var schemaNames = AgentToolSchemas.GetTools()

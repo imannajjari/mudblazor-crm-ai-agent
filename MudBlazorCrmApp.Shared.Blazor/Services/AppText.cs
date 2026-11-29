@@ -184,6 +184,7 @@ public class AppText
         ["AGENT_STEP_SEARCH_SETTINGS"] = ("جستجوی تنظیمات: «{0}»", "Search settings: “{0}”"),
         ["AGENT_STEP_SORT_GRID"] = ("مرتب‌سازی ستون «{0}»", "Sort the “{0}” column"),
         ["AGENT_STEP_RIGHT_CLICK"] = ("راست‌کلیک روی «{0}»", "Right-click “{0}”"),
+        ["AGENT_STEP_MOVE_DASHBOARD_CARD"] = ("جابه‌جایی کارت «{0}» با «{1}»", "Swap card “{0}” with “{1}”"),
         ["AGENT_STEP_LIST_ATTACHMENTS"] = ("فهرست پیوست‌ها", "List the attachments"),
         ["AGENT_STEP_READ_ATTACHMENT"] = ("خواندن پیوست «{0}»", "Read the attachment “{0}”"),
         ["AGENT_STEP_ASK_ATTACHMENT"] = ("پرسش درباره پیوست «{0}»", "Ask about the attachment “{0}”"),

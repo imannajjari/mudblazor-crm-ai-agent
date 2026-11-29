@@ -396,6 +396,24 @@ public sealed class RightClickHandler : IUiToolHandler
     }
 }
 
+public sealed class MoveDashboardCardHandler : IUiToolHandler
+{
+    public string ToolName => "move_dashboard_card";
+    public async Task<UiToolResult> ExecuteAsync(JsonElement args, UiToolContext ctx, CancellationToken ct)
+    {
+        var card = UiToolArgs.GetString(args, "card");
+        var other = UiToolArgs.GetString(args, "swapWith");
+        if (string.IsNullOrWhiteSpace(card) || string.IsNullOrWhiteSpace(other))
+            return new(JsonSerializer.Serialize(new { ok = false, error = "Both 'card' and 'swapWith' are required." }), false, null, ctx.CurrentSnapshotJson);
+
+        var res = await ctx.Host.InvokeDriverStringAsync("swapDashboardCards", ct, card, other);
+        if (UiToolArgs.IsOk(res, ctx.Host))
+            ctx.Ledger.Add($"جابه‌جایی کارت|{card} ↔ {other}");
+        var snap = await ctx.Host.CaptureSnapshotAsync(ct);
+        return new(JsonSerializer.Serialize(new { result = ctx.Host.TryParseNode(res), snapshot = ctx.Host.TryParseNode(snap) }), false, null, snap);
+    }
+}
+
 public sealed class UploadFileToScreenHandler : IUiToolHandler
 {
     public string ToolName => "upload_file_to_screen";

@@ -57,6 +57,7 @@ public static partial class AgentLogViewBuilder
         ["clear_filters"] = new(AgentWorkingMode.Write, "AGENT_STEP_CLEAR_FILTERS", null),
         ["sort_grid"] = new(AgentWorkingMode.Write, "AGENT_STEP_SORT_GRID", [["column", "id"]]),
         ["right_click"] = new(AgentWorkingMode.Write, "AGENT_STEP_RIGHT_CLICK", [["id"]]),
+        ["move_dashboard_card"] = new(AgentWorkingMode.Write, "AGENT_STEP_MOVE_DASHBOARD_CARD", [["card"], ["swapWith"]]),
 
         ["finish"] = new(AgentWorkingMode.Finish, "AGENT_STEP_FINISH", null),
         ["ask_user"] = new(AgentWorkingMode.Ask, "AGENT_STEP_ASK_YOU", [["question"]]),

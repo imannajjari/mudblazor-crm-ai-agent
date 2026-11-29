@@ -328,6 +328,22 @@ public static class AgentToolSchemas
           {
             "type": "function",
             "function": {
+              "name": "move_dashboard_card",
+              "description": "Reorder the CRM dashboard by swapping the positions of two cards; each card takes the other's slot and the layout saves automatically. Use this for any move/swap/rearrange dashboard card request - never try to drag cards or use Add Card for it. Cards are named by their visible title (e.g. 'Pipeline Funnel', 'Lead Sources') or their grid id.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "card": { "type": "string" },
+                  "swapWith": { "type": "string" }
+                },
+                "required": ["card", "swapWith"],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
               "name": "look_at_screen",
               "description": "Read visible screen text when the compact snapshot lacks details.",
               "parameters": {
