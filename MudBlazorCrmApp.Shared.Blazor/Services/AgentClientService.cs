@@ -29,7 +29,9 @@ public sealed class AgentClientService(
         }
     }
 
-    private AgentMode _mode = AgentMode.Manual;
+    // Default is SemiAuto: every write (save/edit/delete/confirm) asks the user first;
+    // reads/filters run free. Auto stays available for popup-free runs (user decision 2026-11-29).
+    private AgentMode _mode = AgentMode.SemiAuto;
     public AgentMode Mode
     {
         get => _mode;
@@ -256,7 +258,7 @@ public sealed class AgentClientService(
             SavedChats = [];
             permissionGate.ResetSession();
             ResetCounters();
-            Mode = AgentMode.Manual;
+            Mode = AgentMode.SemiAuto;
             OnLogoutCleared?.Invoke();
             NotifyChanged();
         }
