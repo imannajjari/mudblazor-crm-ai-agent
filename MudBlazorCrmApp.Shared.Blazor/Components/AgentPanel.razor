@@ -19,10 +19,14 @@
     var workingGroup = Agent.IsRunning && !Agent.WaitingForPermission && !Agent.WaitingForUserAnswer
         && views.Count > 0 && views[^1] is AgentStepGroupView;
     var workMode = AgentLogViewBuilder.CurrentMode(Agent.Entries, Agent.WaitingForUserAnswer || Agent.WaitingForPermission);
-    <MudPaper Class="@($"agent-floating-panel agent-panel__body{(_docked ? " agent-docked" : "")}")"
+    var docked = !_expanded;
+    var stripWorking = docked && _isPhone && Agent.IsRunning && !Agent.WaitingForPermission && !Agent.WaitingForUserAnswer;
+    var chatHidden = docked && _isPhone && _chatHidden;
+    <MudPaper Class="@($"agent-floating-panel agent-panel__body{(docked ? " agent-docked" : "")}{(docked && _isPhone ? " agent-docked-top" : "")}{(chatHidden ? " agent-panel__body--chat-hidden" : "")}")"
               data-agent-panel="true"
               data-drop-label="@L["AGENT_DROP_FILES"]"
               data-testid="agent-panel">
+        <div class="agent-panel__edge" data-testid="agent-edge" role="separator" aria-orientation="vertical"></div>
         <div class="agent-resize-handle agent-resize-n" data-resize-dir="n"></div>
         <div class="agent-resize-handle agent-resize-s" data-resize-dir="s"></div>
         <div class="agent-resize-handle agent-resize-e" data-resize-dir="e"></div>
@@ -33,31 +37,56 @@
         <div class="agent-resize-handle agent-resize-se" data-resize-dir="se"></div>
         <ErrorBoundary>
             <ChildContent>
-                <div class="agent-panel__header" data-testid="agent-drag-handle" title="@L["AGENT_PANEL_HEADER_HINT"]">
+                <div class="agent-panel__header" data-testid="agent-drag-handle" title="@(_expanded ? L["AGENT_PANEL_HEADER_HINT"] : null)">
                     <span class="agent-panel__title">@(_showHistory ? L["AGENT_CHATS"] : L["AGENT_TITLE"])</span>
                     <div class="agent-panel__header-buttons">
-                        <button type="button" class="agent-button" disabled="@Agent.IsRunning"
-                                @onclick="NewChat" title="@L["AGENT_NEW_CHAT"]" data-testid="agent-new-chat">
-                            @L["AGENT_NEW_CHAT"]
+                        <button type="button" class="agent-icon-button" disabled="@Agent.IsRunning"
+                                @onclick="NewChat" title="@L["AGENT_NEW_CHAT"]" aria-label="@L["AGENT_NEW_CHAT"]" data-testid="agent-new-chat">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
                         </button>
-                        <button type="button" class="agent-button agent-button--outline"
-                                @onclick="ToggleHistory" data-testid="agent-history-btn">
-                            @if (_showHistory)
-                            {
-                                @L["AGENT_BACK"]
-                            }
-                            else
-                            {
-                                @($"{L["AGENT_CHATS"]} ({Agent.SavedChats.Count})")
-                            }
+                        <button type="button" class="agent-icon-button @(_showHistory ? "agent-icon-button--active" : "")"
+                                @onclick="ToggleHistory" title="@($"{L["AGENT_CHATS"]} ({Agent.SavedChats.Count})")"
+                                aria-label="@L["AGENT_CHATS"]" aria-pressed="@(_showHistory)" data-testid="agent-history-btn">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="M2.5 8a5.5 5.5 0 1 0 1.8-4.1M2.5 2.5v3h3M8 5v3.2l2 1.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
                         </button>
-                        <button type="button" class="agent-button agent-button--outline"
-                                @onclick="ToggleDock" title="@(_docked ? L["AGENT_FLOAT"] : L["AGENT_DOCK"])" data-testid="agent-dock-toggle">
-                            @(_docked ? L["AGENT_FLOAT"] : L["AGENT_DOCK"])
-                        </button>
-                        <button type="button" class="agent-button agent-button--outline"
-                                @onclick="ClosePanel" title="@L["AGENT_CLOSE"]" data-testid="agent-close-btn">
-                            @L["AGENT_CLOSE"]
+                        @if (stripWorking)
+                        {
+                            <button type="button" class="agent-icon-button agent-icon-button--stop"
+                                    @onclick="@(() => Agent.Stop())" title="@L["AGENT_STOP"]" aria-label="@L["AGENT_STOP"]" data-testid="agent-stop">
+                                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                                    <rect x="3.5" y="3.5" width="9" height="9" rx="2" fill="currentColor" />
+                                </svg>
+                            </button>
+                        }
+                        @if (!_isPhone)
+                        {
+                            <button type="button" class="agent-icon-button"
+                                    @onclick="ToggleExpand" title="@(_expanded ? L["AGENT_COMPACT_PANEL"] : L["AGENT_EXPAND_PANEL"])"
+                                    aria-label="@(_expanded ? L["AGENT_COMPACT_PANEL"] : L["AGENT_EXPAND_PANEL"])"
+                                    data-testid="@(_expanded ? "agent-compact" : "agent-expand")">
+                                @if (_expanded)
+                                {
+                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                        <path d="M13 6.5H9.5v-4M3 9.5h3.5v4M9.5 6.5L14 2M6.5 9.5L2 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                    </svg>
+                                }
+                                else
+                                {
+                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                        <path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9 7M2.5 13.5L7 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                    </svg>
+                                }
+                            </button>
+                        }
+                        <button type="button" class="agent-icon-button"
+                                @onclick="ClosePanel" title="@L["AGENT_CLOSE"]" aria-label="@L["AGENT_CLOSE"]" data-testid="agent-close-btn">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
                         </button>
                     </div>
                 </div>
@@ -173,7 +202,7 @@
                     </div>
                 }
 
-                @if (!isEmptyCenter)
+                @if (!isEmptyCenter && !stripWorking)
                 {
                     <div class="agent-panel__footer">
                         @if (Agent.WaitingForPermission)
@@ -206,7 +235,7 @@
                                         @L["AGENT_STOP"]
                                     </button>
                                 </div>
-                                <AgentModePicker Value="Agent.Mode" OnValueChanged="OnModeChanged"
+                                <AgentModePicker Value="Agent.Mode" OnValueChanged="OnModeChanged" Icon="true"
                                                  HasAlwaysAllowed="Agent.HasAlwaysAllowed"
                                                  OnClearAlwaysAllowed="Agent.ClearAlwaysAllowed" />
                             </div>
@@ -240,7 +269,7 @@
                                         @L["AGENT_STOP"]
                                     </button>
                                 </div>
-                                <AgentModePicker Value="Agent.Mode" OnValueChanged="OnModeChanged"
+                                <AgentModePicker Value="Agent.Mode" OnValueChanged="OnModeChanged" Icon="true"
                                                  HasAlwaysAllowed="Agent.HasAlwaysAllowed"
                                                  OnClearAlwaysAllowed="Agent.ClearAlwaysAllowed" />
                             </div>
@@ -261,8 +290,24 @@
                                            OnModeChanged="OnModeChanged" />
                         }
                     </div>
-                }
-            </ChildContent>
+                  }
+
+                 @* Phone strip (reference): a row under everything toggles the conversation away
+                    while you type, so the strip only takes the height of the task box. *@
+                 @if (docked && _isPhone && !_showHistory && Agent.Entries.Count > 0)
+                 {
+                     <button type="button" class="agent-panel__collapse"
+                             @onclick="ToggleChatHidden" aria-expanded="@(!_chatHidden)"
+                             title="@(_chatHidden ? L["AGENT_SHOW_CHAT"] : L["AGENT_COLLAPSE_CHAT"])"
+                             aria-label="@(_chatHidden ? L["AGENT_SHOW_CHAT"] : L["AGENT_COLLAPSE_CHAT"])"
+                             data-testid="agent-collapse">
+                         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                             <path d="@(_chatHidden ? "M3.5 6l4.5 4.5L12.5 6" : "M3.5 10l4.5-4.5L12.5 10")"
+                                   stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                         </svg>
+                     </button>
+                 }
+             </ChildContent>
             <ErrorContent Context="ex">
                 <MudAlert Severity="Severity.Error" Class="ma-3">
                     @L["AGENT_ERROR_PREFIX"]@ex.Message
@@ -292,11 +337,16 @@
     private const int GreetingCount = 10;
     private const int CopiedChatFeedbackMs = 1200;
 
-    // Docked (minimal) layout: pinned right rail on desktop, band under the app bar on mobile.
-    // Sizes live only in JS (CSS vars + localStorage): a drag is never reverted by a Blazor round-trip.
-    private bool _docked;
-    private bool _dockedDefaultPending;
-    private bool _chromeApplied;
+    // Reference dock model (2026-11-29): the panel is docked by default everywhere - a right bar
+    // on desktop, a strip under the app bar on a phone (<=600px). _expanded is the desktop-only
+    // opt-in to the large movable window. Sizes live only in JS (CSS vars + localStorage): a drag
+    // is never reverted by a Blazor round-trip.
+    private bool _expanded;
+    private bool _isPhone;
+    private bool _layoutDefaultPending;
+    private bool _chatHidden;
+    private string _interimPhrase = string.Empty;
+    private (bool Open, bool Docked, bool Phone)? _chromeApplied;
 
     private string PickGreeting()
     {
@@ -376,18 +426,42 @@
         catch (JSException) { _isListening = false; }
     }
 
+    // Reference useVoiceInput interim flow: the phrase being spoken arrives as it grows
+    // (isFinal=false) and again as final; the previous interim tail is replaced, not appended.
     [JSInvokable]
-    public void OnVoiceResult(string transcript)
+    public void OnVoiceResult(string transcript, bool isFinal)
     {
+        var spoken = _interimPhrase;
+        _interimPhrase = isFinal ? string.Empty : transcript;
         if (!string.IsNullOrWhiteSpace(transcript))
-            _taskInput = string.IsNullOrWhiteSpace(_taskInput) ? transcript.Trim() : $"{_taskInput.Trim()} {transcript.Trim()}";
-        _isListening = false;
+        {
+            var baseText = spoken.Length > 0 && _taskInput.EndsWith(spoken, StringComparison.Ordinal)
+                ? _taskInput.Substring(0, _taskInput.Length - spoken.Length)
+                : _taskInput;
+            baseText = baseText.Trim();
+            _taskInput = baseText.Length == 0 ? transcript.Trim() : $"{baseText} {transcript.Trim()}";
+        }
+        if (isFinal) _isListening = false; // continuous recognition: keep listening until stopped
         _ = InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public void OnLayoutVariantChanged(bool isPhone)
+    {
+        if (_disposed || isPhone == _isPhone) return;
+        _isPhone = isPhone;
+        if (isPhone) _expanded = false; // the phone has no large form (reference)
+        _ = InvokeAsync(async () =>
+        {
+            StateHasChanged();
+            SchedulePanelStateSave();
+        });
     }
 
     [JSInvokable]
     public void OnVoiceError(string error)
     {
+        _interimPhrase = string.Empty;
         _isListening = false;
         _ = InvokeAsync(StateHasChanged);
     }
@@ -395,6 +469,7 @@
     [JSInvokable]
     public void OnVoiceEnded()
     {
+        _interimPhrase = string.Empty;
         _isListening = false;
         _ = InvokeAsync(StateHasChanged);
     }
@@ -453,23 +528,27 @@
             {
                 await JS.InvokeVoidAsync("crmAgentDriver.enablePanelDrag");
                 await JS.InvokeVoidAsync("crmAgentDriver.bindFileDrop", _dotNetRef);
+                await JS.InvokeVoidAsync("crmAgentDriver.bindDockEdge");
             }
             catch (JSException) { /* JS not yet ready */ }
-            if (_dockedDefaultPending)
+            if (_layoutDefaultPending)
             {
                 try
                 {
-                    _docked = await JS.InvokeAsync<bool>("crmAgentDriver.isNarrow");
-                    _dockedDefaultPending = false;
+                    _isPhone = await JS.InvokeAsync<bool>("crmAgentDriver.isPhone");
+                    _layoutDefaultPending = false;
                     StateHasChanged();
                 }
                 catch (JSException) { /* agentDriver.js not loaded yet; retry on next render */ }
             }
         }
-        var wantsChrome = Agent.IsDrawerOpen && _docked;
-        if (_chromeApplied != wantsChrome)
+        var wantsChrome = Agent.IsDrawerOpen && !_expanded;
+        // The variant (phone/desktop) is part of the applied state: an OnLayoutVariantChanged
+        // flip while the panel stays open must re-run applyDockMode, not just an open/close edge.
+        var chromeKey = (Agent.IsDrawerOpen, !_expanded, _isPhone);
+        if (!_chromeApplied.HasValue || _chromeApplied.Value != chromeKey)
         {
-            _chromeApplied = wantsChrome;
+            _chromeApplied = chromeKey;
             try
             {
                 await JS.InvokeVoidAsync("crmAgentDriver.applyDockMode", wantsChrome);
@@ -481,7 +560,7 @@
     private async Task HydratePanelStateAsync()
     {
         _suppressSave = true;
-        _dockedDefaultPending = true; // resolved by a saved dock key below, or by isNarrow once JS is ready
+        _layoutDefaultPending = true; // resolved by a saved phone key below, or by isPhone once JS is ready
         try
         {
             var raw = await JS.InvokeAsync<string>("crmAgentDriver.loadPanelState", "crm_agent_panel_state");
@@ -499,9 +578,11 @@
             if (root.TryGetProperty("open", out var oEl) && oEl.ValueKind == System.Text.Json.JsonValueKind.True)
                 Agent.IsDrawerOpen = true;
             if (root.TryGetProperty("dock", out var dkEl) && (dkEl.ValueKind == System.Text.Json.JsonValueKind.True || dkEl.ValueKind == System.Text.Json.JsonValueKind.False))
+                _expanded = !dkEl.GetBoolean();
+            if (root.TryGetProperty("phone", out var phEl) && (phEl.ValueKind == System.Text.Json.JsonValueKind.True || phEl.ValueKind == System.Text.Json.JsonValueKind.False))
             {
-                _docked = dkEl.GetBoolean();
-                _dockedDefaultPending = false;
+                _isPhone = phEl.GetBoolean();
+                _layoutDefaultPending = false;
             }
 
             if (!_disposed) StateHasChanged();
@@ -549,7 +630,8 @@
                     open = Agent.IsDrawerOpen,
                     mode = Agent.Mode.ToString(),
                     draft = _taskInput,
-                    dock = _docked
+                    dock = !_expanded,
+                    phone = _isPhone
                 });
                 await JS.InvokeVoidAsync("crmAgentDriver.savePanelState", "crm_agent_panel_state", json);
             }
@@ -569,11 +651,18 @@
         }
     }
 
-    private void ToggleDock()
+    private void ToggleExpand()
     {
-        _docked = !_docked;
-        _dockedDefaultPending = false;
+        if (_isPhone) return; // the phone strip has no large form (reference)
+        _expanded = !_expanded;
+        _layoutDefaultPending = false;
+        _chatHidden = false;
         SchedulePanelStateSave();
+    }
+
+    private void ToggleChatHidden()
+    {
+        _chatHidden = !_chatHidden;
     }
 
     private async Task SelectChat(string chatKey)
@@ -595,6 +684,7 @@
     {
         var goal = _taskInput.Trim();
         if (string.IsNullOrEmpty(goal)) return;
+        _chatHidden = false; // a new task shows the conversation again (reference)
         _taskInput = string.Empty;
         await Agent.SendTaskAsync(goal);
     }

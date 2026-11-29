@@ -1,11 +1,13 @@
+@using Microsoft.JSInterop
 @using MudBlazorCrmApp.Shared.Blazor.Services.Agent
 @inject AppText L
+@inject IJSRuntime JS
 @* Port of the reference TaskComposer.tsx: a rounded box with a textarea, round attach / mic /
    send(stop) buttons at the bottom-right, the attachment chips above, and the ModePicker below.
    All state arrives as parameters (no service injection) so the panel stays the single source. *@
 
 <div>
-    <div class="agent-composer @(Centered ? "agent-composer--centered" : "agent-composer--docked") agent-composer--with-files"
+    <div class="agent-composer @(Centered ? "agent-composer--centered" : "agent-composer--docked")"
          title="@L["AGENT_DROP_FILES"]">
         @if (AttachedFiles.Count > 0)
         {
@@ -23,54 +25,61 @@
                 }
             </div>
         }
-        <textarea class="agent-composer__input" rows="2"
-                  placeholder="@L["AGENT_COMPOSER_PLACEHOLDER"]"
-                  disabled="@(IsRunning || IsUploading)"
-                  value="@Value" @oninput="HandleInput" @onkeydown="OnKeyDown"
-                  data-testid="agent-input" autofocus="@Centered"></textarea>
-        @if (AttachmentsEnabled)
-        {
-            <InputFile id="agent-file-input" data-testid="agent-attach-input" OnChange="OnFilesPicked" multiple
-                       accept=".txt,.md,.json,.log,.csv,.tsv,.xlsx,.png,.jpg,.jpeg,.webp" style="display:none;" />
-            <label for="agent-file-input" class="agent-composer__attach" title="@L["AGENT_ATTACH_FILES"]"
-                   aria-label="@L["AGENT_ATTACH_FILES"]"
-                   style="@((IsRunning || IsUploading) ? "opacity:0.35;pointer-events:none;" : "")">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M21 11.5l-8.6 8.6a5.5 5.5 0 01-7.8-7.8l8.6-8.6a3.7 3.7 0 015.2 5.2l-8.6 8.6a1.8 1.8 0 01-2.6-2.6l7.9-7.9"
-                          stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-            </label>
-        }
-        <button type="button" class="agent-composer__mic @(IsListening ? "agent-composer__mic--listening" : "")"
-                @onclick="ToggleVoice" disabled="@IsRunning"
-                title="@L["AGENT_VOICE_HINT"]" aria-label="@L["AGENT_VOICE_HINT"]" data-testid="agent-voice-btn">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <rect x="9" y="2.5" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.8" />
-                <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-            </svg>
-        </button>
-        @if (IsRunning)
-        {
-            <button type="button" class="agent-composer__send" @onclick="Stop"
-                    title="@L["AGENT_STOP"]" aria-label="@L["AGENT_STOP"]" data-testid="agent-stop">
-                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-                    <rect x="2" y="2" width="10" height="10" rx="2" fill="currentColor" />
-                </svg>
-            </button>
-        }
-        else
-        {
-            <button type="button" class="agent-composer__send" @onclick="Run" disabled="@(!CanRun)"
-                    title="@L["AGENT_RUN"]" aria-label="@L["AGENT_RUN"]" data-testid="agent-run">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" stroke="currentColor" stroke-width="2"
-                          stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-            </button>
-        }
+        @* Reference TaskComposer redesign: the text takes the whole width on top and grows to
+           three lines; the buttons sit in a row UNDER it, aligned to the inline end. The mode
+           picker is the shield icon button in that row (no separate line below the box). *@
+        <div class="agent-composer__row">
+            <textarea class="agent-composer__input" rows="1"
+                      placeholder="@L["AGENT_COMPOSER_PLACEHOLDER"]"
+                      disabled="@(IsRunning || IsUploading)"
+                      value="@Value" @oninput="HandleInput" @onkeydown="OnKeyDown"
+                      data-testid="agent-input" autofocus="@Centered"></textarea>
+            <div class="agent-composer__actions">
+                @if (AttachmentsEnabled)
+                {
+                    <InputFile id="agent-file-input" data-testid="agent-attach-input" OnChange="OnFilesPicked" multiple
+                               accept=".txt,.md,.json,.log,.csv,.tsv,.xlsx,.png,.jpg,.jpeg,.webp" style="display:none;" />
+                    <label for="agent-file-input" class="agent-composer__attach" title="@L["AGENT_ATTACH_FILES"]"
+                           aria-label="@L["AGENT_ATTACH_FILES"]"
+                           style="@((IsRunning || IsUploading) ? "opacity:0.35;pointer-events:none;" : "")">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M21 11.5l-8.6 8.6a5.5 5.5 0 01-7.8-7.8l8.6-8.6a3.7 3.7 0 015.2 5.2l-8.6 8.6a1.8 1.8 0 01-2.6-2.6l7.9-7.9"
+                                  stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </label>
+                }
+                <AgentModePicker Value="Mode" OnValueChanged="ModeChanged" Disabled="IsRunning" Icon="true"
+                                 HasAlwaysAllowed="HasAlwaysAllowed" OnClearAlwaysAllowed="OnClearAlwaysAllowed" />
+                <button type="button" class="agent-composer__mic @(IsListening ? "agent-composer__mic--listening" : "")"
+                        @onclick="ToggleVoice" disabled="@IsRunning"
+                        title="@L["AGENT_VOICE_HINT"]" aria-label="@L["AGENT_VOICE_HINT"]" data-testid="agent-voice-btn">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <rect x="9" y="2.5" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.8" />
+                        <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                    </svg>
+                </button>
+                @if (IsRunning)
+                {
+                    <button type="button" class="agent-composer__send" @onclick="Stop"
+                            title="@L["AGENT_STOP"]" aria-label="@L["AGENT_STOP"]" data-testid="agent-stop">
+                        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                            <rect x="2" y="2" width="10" height="10" rx="2" fill="currentColor" />
+                        </svg>
+                    </button>
+                }
+                else
+                {
+                    <button type="button" class="agent-composer__send" @onclick="Run" disabled="@(!CanRun)"
+                            title="@L["AGENT_RUN"]" aria-label="@L["AGENT_RUN"]" data-testid="agent-run">
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                            <path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" stroke="currentColor" stroke-width="2"
+                                  stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </button>
+                }
+            </div>
+        </div>
     </div>
-    <AgentModePicker Value="Mode" OnValueChanged="ModeChanged" Disabled="IsRunning"
-                     HasAlwaysAllowed="HasAlwaysAllowed" OnClearAlwaysAllowed="OnClearAlwaysAllowed" />
 </div>
 
 @code {
@@ -94,6 +103,14 @@
     [Parameter] public EventCallback<AgentMode> OnModeChanged { get; set; }
 
     private bool CanRun => Value.Trim().Length > 0 && !IsUploading;
+
+    // The box grows with the text up to the stylesheet's three-line cap, then scrolls
+    // (reference TaskComposer useLayoutEffect; done in JS after each render instead).
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try { await JS.InvokeVoidAsync("crmAgentDriver.growComposerBox"); }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException) { /* prerender/disconnect */ }
+    }
 
     private async Task HandleInput(ChangeEventArgs e)
     {

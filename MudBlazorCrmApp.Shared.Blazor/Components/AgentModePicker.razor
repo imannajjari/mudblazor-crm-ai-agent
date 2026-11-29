@@ -1,15 +1,32 @@
 @using MudBlazorCrmApp.Shared.Blazor.Services.Agent
 @inject AppText L
 @* Port of the reference ModePicker.tsx: a dropdown that opens above the composer.
+   Icon variant (reference 2026-11-29): a round shield button inside the composer's action row;
+   the shield shows how much the agent asks before it changes anything, the sign inside says
+   which mode: pause = manual, check = semi-auto, bolt = auto.
    A hidden native <select data-testid="agent-mode"> stays in sync so the e2e contract
    (toHaveValue / inputValue on "agent-mode") keeps working. All state arrives as parameters. *@
 
-<div class="agent-mode">
+<div class="agent-mode @(Icon ? "agent-mode--icon" : "")">
     <button type="button" class="agent-mode__trigger" aria-haspopup="listbox"
             aria-expanded="@(_open ? "true" : "false")" disabled="@Disabled"
+            title="@(Icon ? CaptionFor(Value) : null)"
+            aria-label="@(Icon ? $"{L["AGENT_MODE"]}: {CaptionFor(Value)}" : null)"
             @onclick="Toggle">
-        @CaptionFor(Value)
-        <span class="agent-mode__caret" aria-hidden="true"></span>
+        @if (Icon)
+        {
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 3l7 2.8v5.4c0 4.4-2.9 7.9-7 9.8-4.1-1.9-7-5.4-7-9.8V5.8z"
+                      stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+                <path d="@SignFor(Value)" stroke="currentColor" stroke-width="1.7"
+                      stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+        }
+        else
+        {
+            @CaptionFor(Value)
+            <span class="agent-mode__caret" aria-hidden="true"></span>
+        }
     </button>
 
     @if (_open)
@@ -57,6 +74,7 @@
     [Parameter] public AgentMode Value { get; set; } = AgentMode.SemiAuto;
     [Parameter] public EventCallback<AgentMode> OnValueChanged { get; set; }
     [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool Icon { get; set; }
     [Parameter] public bool HasAlwaysAllowed { get; set; }
     [Parameter] public EventCallback OnClearAlwaysAllowed { get; set; }
 
@@ -103,5 +121,13 @@
         AgentMode.SemiAuto => L["AGENT_MODE_SEMIAUTO_HINT"],
         AgentMode.Auto => L["AGENT_MODE_AUTO_HINT"],
         _ => L["AGENT_MODE_MANUAL_HINT"]
+    };
+
+    // The sign drawn inside the shield icon (reference ModePicker SIGNS map).
+    private static string SignFor(AgentMode mode) => mode switch
+    {
+        AgentMode.SemiAuto => "M8.9 12.3l2.1 2.1 4.1-4.5",
+        AgentMode.Auto => "M12.9 8.3l-2.8 3.8h3.8l-2.8 3.9",
+        _ => "M10 9.5v5M14 9.5v5"
     };
 }

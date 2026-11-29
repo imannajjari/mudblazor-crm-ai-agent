@@ -916,8 +916,10 @@ window.crmAgentDriver = (function () {
         } catch { /* ignore */ }
     }
 
-    function isNarrow() {
-        return window.matchMedia('(max-width: 1023px)').matches;
+    // Reference useDockLayout PHONE_WIDTH=600: up to 600px the docked panel is a top strip,
+    // wider than that it is the right bar.
+    function isPhone() {
+        return window.innerWidth <= 600;
     }
 
     function measureAppbar() {
@@ -928,48 +930,53 @@ window.crmAgentDriver = (function () {
 
     // Called by AgentPanel after renders and on toggle: only the page-side chrome
     // (body classes, CSS vars) — the panel's own agent-docked class is Blazor-rendered.
+    let stripObserver = null;
     function applyDockMode(docked) {
         measureAppbar();
-        const narrow = isNarrow();
-        document.body.classList.toggle('agent-dock-right', !!docked && !narrow);
-        document.body.classList.toggle('agent-dock-top', !!docked && narrow);
-        if (!docked) return;
-        // Seed sizes from persisted state only when never set: never clobber values the user
-        // drag-adjusted in JS (a Blazor round-trip would revert them, review 2026-11-29).
-        if (!document.body.style.getPropertyValue('--agent-dock-w') && !document.body.style.getPropertyValue('--agent-dock-h')) {
+        const phone = isPhone();
+        document.body.classList.toggle('agent-dock-right', !!docked && !phone);
+        document.body.classList.toggle('agent-dock-top', !!docked && phone);
+        if (!docked) {
+            if (stripObserver) { stripObserver.disconnect(); stripObserver = null; }
+            return;
+        }
+        // Seed the bar width from persisted state only when never set: never clobber a value the
+        // user drag-adjusted in JS (a Blazor round-trip would revert it, review 2026-11-29).
+        if (!document.body.style.getPropertyValue('--agent-dock-w')) {
             try {
                 const s = JSON.parse(localStorage.getItem('crm_agent_panel_state') || '{}');
-                if (Number.isFinite(s.dockW)) document.body.style.setProperty('--agent-dock-w', Math.round(Math.min(Math.max(s.dockW, 320), window.innerWidth * 0.6)) + 'px');
-                if (Number.isFinite(s.dockH)) document.body.style.setProperty('--agent-dock-h', Math.round(Math.min(Math.max(s.dockH, 25), 70)) + 'vh');
+                const w = Number.isFinite(s.dockW) ? s.dockW : 380;
+                document.body.style.setProperty('--agent-dock-w', Math.round(Math.min(Math.max(w, 320), window.innerWidth * 0.6)) + 'px');
             } catch { /* keep the CSS defaults */ }
         }
         const panel = document.querySelector('[data-testid="agent-panel"]');
         if (panel) panel.style.cssText = ''; // a previous float drag left inline left/top/size behind
+        // The phone strip's height is content-driven (reference): the page offset follows the
+        // measured height, so collapsing the chat shrinks the strip and the gutter together.
+        if (stripObserver) stripObserver.disconnect();
+        stripObserver = null;
+        if (phone && panel && typeof ResizeObserver !== 'undefined') {
+            const place = () => document.body.style.setProperty('--agent-dock-h', Math.round(panel.getBoundingClientRect().height) + 'px');
+            place();
+            stripObserver = new ResizeObserver(place);
+            stripObserver.observe(panel);
+        }
     }
 
     // Dragging the dock's width edge (desktop) / bottom edge (mobile) resizes the page gutter too,
     // because both read the same --agent-dock-* vars.
     function handleDockResize(e, panel, dir) {
-        const onTop = document.body.classList.contains('agent-dock-top');
-        if (onTop ? dir !== 's' : dir !== 'w') return;
+        if (dir !== 'w' || !document.body.classList.contains('agent-dock-right')) return;
         const target = e.currentTarget ?? e.target; // currentTarget is null once dispatch ends
         e.preventDefault();
         e.stopPropagation();
         const startX = e.clientX;
-        const startY = e.clientY;
         const rect = panel.getBoundingClientRect();
         const startW = rect.width;
-        const startH = rect.height;
         try { target.setPointerCapture(e.pointerId); } catch { /* ignore */ }
         function onMove(ev) {
-            if (onTop) {
-                const vh = window.innerHeight;
-                const h = Math.min(vh * 0.7, Math.max(vh * 0.25, startH + (ev.clientY - startY)));
-                document.body.style.setProperty('--agent-dock-h', (Math.round(h / vh * 100)) + 'vh');
-            } else {
-                const w = Math.min(window.innerWidth * 0.6, Math.max(320, startW - (ev.clientX - startX)));
-                document.body.style.setProperty('--agent-dock-w', Math.round(w) + 'px');
-            }
+            const w = Math.min(window.innerWidth * 0.6, Math.max(320, startW - (ev.clientX - startX)));
+            document.body.style.setProperty('--agent-dock-w', Math.round(w) + 'px');
         }
         function onUp() {
             try { target.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
@@ -977,18 +984,58 @@ window.crmAgentDriver = (function () {
             target.removeEventListener('pointerup', onUp);
             target.removeEventListener('pointercancel', onUp);
             window.removeEventListener('blur', onUp);
-            const cs = getComputedStyle(document.body);
-            const w = parseFloat(cs.getPropertyValue('--agent-dock-w'));
-            const h = parseFloat(cs.getPropertyValue('--agent-dock-h'));
-            const patch = {};
-            if (Number.isFinite(w)) patch.dockW = w;
-            if (Number.isFinite(h)) patch.dockH = h;
-            mergePanelState('crm_agent_panel_state', patch);
+            const w = parseFloat(getComputedStyle(document.body).getPropertyValue('--agent-dock-w'));
+            if (Number.isFinite(w)) mergePanelState('crm_agent_panel_state', { dockW: w });
         }
         target.addEventListener('pointermove', onMove);
         target.addEventListener('pointerup', onUp);
         target.addEventListener('pointercancel', onUp);
         window.addEventListener('blur', onUp);
+    }
+
+    // The reference's dedicated width handle: an 8px strip on the bar's left edge (the panel's
+    // own resize handles are display:none while docked, so bind the edge element directly).
+    function bindDockEdge() {
+        const edge = document.querySelector('[data-testid="agent-edge"]');
+        if (!edge || edge.dataset.edgeBound === '1') return;
+        edge.dataset.edgeBound = '1';
+        edge.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 || !document.body.classList.contains('agent-dock-right')) return;
+            const panel = document.querySelector('[data-testid="agent-panel"]');
+            if (!panel) return;
+            const startX = e.clientX;
+            const startW = panel.getBoundingClientRect().width;
+            try { edge.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+            const onMove = (ev) => {
+                const w = Math.min(window.innerWidth * 0.6, Math.max(320, startW - (ev.clientX - startX)));
+                document.body.style.setProperty('--agent-dock-w', Math.round(w) + 'px');
+            };
+            const onUp = () => {
+                try { edge.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+                edge.removeEventListener('pointermove', onMove);
+                edge.removeEventListener('pointerup', onUp);
+                edge.removeEventListener('pointercancel', onUp);
+                window.removeEventListener('blur', onUp);
+                const w = parseFloat(getComputedStyle(document.body).getPropertyValue('--agent-dock-w'));
+                if (Number.isFinite(w)) mergePanelState('crm_agent_panel_state', { dockW: w });
+            };
+            edge.addEventListener('pointermove', onMove);
+            edge.addEventListener('pointerup', onUp);
+            edge.addEventListener('pointercancel', onUp);
+            window.addEventListener('blur', onUp);
+        });
+    }
+
+    // The composer text box grows with its text up to the stylesheet cap (three lines), then
+    // scrolls; resetting the height scrolls it to the top, so while the caret is at the end the
+    // last line stays in view (reference TaskComposer useLayoutEffect).
+    function growComposerBox() {
+        const box = document.querySelector('.agent-composer__input');
+        if (!box) return;
+        const atEnd = box.selectionStart === box.value.length;
+        box.style.height = 'auto';
+        box.style.height = box.scrollHeight + 'px';
+        if (atEnd) box.scrollTop = box.scrollHeight;
     }
 
     function loadPanelState(key) {
@@ -1000,6 +1047,7 @@ window.crmAgentDriver = (function () {
     }
 
     function bindFileDrop(dotNetRef) {
+        window.__agentPanelRef = dotNetRef; // layout variant flips report back through it
         const panel = document.querySelector('[data-testid="agent-panel"]');
         if (!panel || panel.dataset.dropBound === '1') return;
         panel.dataset.dropBound = '1';
@@ -1126,14 +1174,28 @@ window.crmAgentDriver = (function () {
             }
             const rec = new SpeechRec();
             rec.lang = 'fa-IR';
-            rec.interimResults = false;
+            // Reference useVoiceInput: the phrase being spoken is handed over as it grows
+            // (isFinal=false), then again as final; the panel replaces the interim tail.
+            rec.continuous = true;
+            rec.interimResults = true;
             rec.maxAlternatives = 1;
             const safeInvoke = (method, ...args) => {
                 if (dotNetRef && gen === voiceGeneration) {
                     dotNetRef.invokeMethodAsync(method, ...args).catch(() => { /* panel disposed */ });
                 }
             };
-            rec.onresult = (ev) => safeInvoke('OnVoiceResult', ev?.results?.[0]?.[0]?.transcript || '');
+            rec.onresult = (ev) => {
+                let interim = '';
+                if (ev && ev.results) {
+                    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+                        const r = ev.results[i];
+                        const text = (r[0] && r[0].transcript || '').trim();
+                        if (!r.isFinal) interim = text;
+                        else if (text) safeInvoke('OnVoiceResult', text, true);
+                    }
+                }
+                if (interim) safeInvoke('OnVoiceResult', interim, false);
+            };
             rec.onerror = (ev) => safeInvoke('OnVoiceError', ev?.error || 'voice_error');
             rec.onend = () => {
                 if (gen === voiceGeneration) activeRecognition = null;
@@ -1232,8 +1294,10 @@ window.crmAgentDriver = (function () {
         loadPanelState,
         clearPanelState,
         mergePanelState,
-        isNarrow,
+        growComposerBox,
+        isPhone,
         applyDockMode,
+        bindDockEdge,
         bindFileDrop
     };
     for (const key of Object.keys(api)) {
@@ -1250,10 +1314,16 @@ window.crmAgentDriver = (function () {
             } catch { return res; }
         };
     }
+    let lastPhone = isPhone();
     window.addEventListener('resize', () => {
         measureAppbar();
         const docked = document.body.classList.contains('agent-dock-right') || document.body.classList.contains('agent-dock-top');
         if (docked) applyDockMode(true); // crossing the breakpoint re-picks the variant; sizes stay
+        const phone = isPhone();
+        if (phone !== lastPhone && window.__agentPanelRef) {
+            lastPhone = phone;
+            window.__agentPanelRef.invokeMethodAsync('OnLayoutVariantChanged', phone).catch(() => { /* circuit gone */ });
+        }
     });
 
     return api;

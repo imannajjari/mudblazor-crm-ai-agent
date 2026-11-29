@@ -230,20 +230,19 @@ body.mud-application-dark-mode [data-agent-panel] {
     flex-direction: column;
 }
 
-/* ── Docked (minimal) layout (user request 2026-11-29) ───────────────────
-   crmAgentDriver.applyDockMode picks the variant at runtime: body.agent-dock-right
-   on wide screens (right rail; the page shrinks by the rail width) and
-   body.agent-dock-top on narrow screens (band under the app bar). The variant
-   is a body class rather than a media query so behaviour follows the stored
-   user preference and JS resize logic stays the single source of truth.
-   Sizes live as CSS vars so drag-adjusting costs no Blazor round-trip. */
-body.agent-dock-right { --agent-dock-w: 430px; }
-body.agent-dock-top { --agent-dock-h: 44vh; }
+/* ── Docked layout, reference agentDock.scss (2026-11-29) ──────────────────
+   The panel is docked by DEFAULT everywhere: a right bar under the app bar on
+   desktop (the page shrinks by the bar width; its left edge is draggable), and a
+   strip under the app bar on a phone (<=600px) whose height follows its content.
+   The large movable window is a desktop-only opt-in (Expand button).
+   crmAgentDriver.applyDockMode sets body.agent-dock-right / agent-dock-top;
+   sizes live as CSS vars so a drag costs no Blazor round-trip. */
+body.agent-dock-right { --agent-dock-w: 380px; }
 
-body.agent-dock-right .mud-main-content { padding-right: var(--agent-dock-w, 430px); }
-/* MudBlazor offsets the fixed appbar BY padding-top on .mud-main-content, so the dock-top rule
+body.agent-dock-right .mud-main-content { padding-right: var(--agent-dock-w, 380px); }
+/* MudBlazor offsets the fixed appbar BY padding-top on .mud-main-content, so the strip rule
    must ADD the appbar height, not replace it (review 2026-11-29: content hid under the band). */
-body.agent-dock-top .mud-main-content { padding-top: calc(var(--agent-appbar-h, 64px) + var(--agent-dock-h, 44vh)); }
+body.agent-dock-top .mud-main-content { padding-top: calc(var(--agent-appbar-h, 64px) + var(--agent-dock-h, 0px)); }
 
 /* Docked sits UNDER MudBlazor's drawer (z 1200) and dialogs (z 1300): this RTL app's nav drawer
    opens from the physical right and page-level confirm dialogs must not be covered by the pinned
@@ -255,13 +254,15 @@ body.agent-dock-right .agent-panel__body.agent-docked {
     bottom: 0;
     right: 0;
     left: auto;
-    width: var(--agent-dock-w, 430px);
+    width: var(--agent-dock-w, 380px);
     height: auto;
     min-width: 0;
     min-height: 0;
-    max-width: none;
+    max-width: 60vw;
     max-height: none;
-    border-radius: 14px 0 0 14px;
+    border-radius: 0;
+    /* reference side-bar look: flat edge facing the page, no floating ring */
+    box-shadow: inset 1px 0 0 var(--agent-border), -4px 0 16px rgba(0, 0, 0, 0.08) !important;
 }
 
 body.agent-dock-top .agent-panel__body.agent-docked {
@@ -269,24 +270,99 @@ body.agent-dock-top .agent-panel__body.agent-docked {
     left: 0;
     right: 0;
     bottom: auto;
-    width: 100%;
-    height: var(--agent-dock-h, 44vh);
+    width: auto;
+    height: auto;
     min-width: 0;
     min-height: 0;
     max-width: none;
-    max-height: none;
+    /* the strip never takes more than half the screen; the conversation inside it scrolls */
+    max-height: min(50dvh, 460px);
     border-radius: 0 0 14px 14px;
+    /* the mode menu pops past the strip on phones, like the reference (side keeps clipping) */
+    overflow: visible;
 }
 
 .agent-docked::before { border-radius: 0; }
 
-/* Only the width/height edge stays grabbable while docked; corner dragging makes no sense. */
-body.agent-dock-right .agent-docked .agent-resize-handle:not(.agent-resize-w),
-body.agent-dock-top .agent-docked .agent-resize-handle:not(.agent-resize-s) { display: none; }
+/* All float resize handles are dead while docked; the side bar's width lives in the
+   dedicated .agent-panel__edge strip below instead. */
+.agent-docked .agent-resize-handle { display: none; }
+
+/* The left edge of the side bar: drag it to change the bar width (and the page gutter). */
+.agent-panel__edge { display: none; }
+body.agent-dock-right .agent-panel__edge {
+    display: block;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -3px;
+    width: 8px;
+    z-index: 6;
+    cursor: col-resize;
+    touch-action: none;
+}
+.agent-panel__edge:hover,
+.agent-panel__edge:active { background: var(--agent-border); opacity: 0.6; }
 
 /* Minimal chrome: compact header, no drag affordance. */
-.agent-docked .agent-panel__header { padding: 6px 12px 4px; cursor: default; }
-.agent-docked .agent-panel__title { font-size: 15px; }
+.agent-docked .agent-panel__header { padding: 8px 8px 4px 14px; cursor: default; flex-wrap: nowrap; }
+.agent-docked .agent-panel__title { font-size: 14px; }
+.agent-docked .agent-panel__header-buttons { gap: 2px; }
+.agent-docked .agent-panel__log { margin: 0 4px; padding: 2px 10px 8px; }
+.agent-docked .agent-panel__welcome { margin: 0; padding: 4px 12px 12px; }
+.agent-docked .agent-composer { border-radius: 18px; }
+
+/* Phone strip order (reference): task box first under the header, conversation below,
+   then the collapse row. */
+body.agent-dock-top .agent-panel__footer { order: 1; padding: 2px 10px 6px; background: transparent; }
+body.agent-dock-top .agent-panel__welcome { order: 1; }
+body.agent-dock-top .agent-panel__log {
+    order: 2;
+    flex: 0 1 auto;
+    max-height: 45dvh;
+    border-top: 1px solid var(--agent-divider);
+}
+body.agent-dock-top .agent-panel__collapse { order: 3; }
+body.agent-dock-top .agent-panel__welcome-title { display: none; }
+body.agent-dock-top .agent-mode__menu {
+    bottom: auto;
+    top: 100%;
+    margin-bottom: 0;
+    margin-top: 4px;
+    max-width: calc(100vw - 24px);
+}
+.agent-panel__body--chat-hidden .agent-panel__log { display: none; }
+
+.agent-panel__collapse {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    padding: 2px 0 4px;
+    border: 0;
+    background: transparent;
+    color: var(--agent-muted);
+    cursor: pointer;
+}
+
+/* ── Header icon buttons (reference agentDock.scss .agent-icon-button) ─── */
+.agent-icon-button {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--agent-muted);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.agent-icon-button:hover:not(:disabled),
+.agent-icon-button--active { background: var(--agent-footer); color: var(--agent-text); }
+.agent-icon-button--stop { color: var(--agent-error); }
+.agent-icon-button:disabled { opacity: 0.35; cursor: default; }
 
 .agent-panel__header {
     display: flex;
@@ -448,33 +524,51 @@ body.agent-dock-top .agent-docked .agent-resize-handle:not(.agent-resize-s) { di
     position: relative;
     box-sizing: border-box;
     border-radius: 22px;
-    padding: 12px 92px 12px 16px;
+    padding: 8px 8px 6px 16px;
     border: 1px solid var(--agent-border);
+}
+
+/* The text takes the whole width; the buttons sit under it, on the inline end. */
+.agent-composer__row {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
 }
 .agent-composer--centered { background: var(--agent-footer); }
 .agent-composer--docked { background: var(--agent-surface); }
-.agent-composer--with-files { padding-right: 120px; }
 
 .agent-composer__input {
     display: block;
-    width: 100%;
+    flex: none;
+    min-width: 0;
     box-sizing: border-box;
+    /* three lines (20px each) and the vertical padding; after that the box scrolls */
+    max-height: 74px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--agent-border) transparent;
+    overflow-y: auto;
     background: transparent;
     color: var(--agent-text);
     border: 0;
     outline: none;
     resize: none;
-    padding: 2px 0;
+    padding: 7px 0;
     font-family: inherit;
     font-size: 14px;
-    line-height: 1.45;
+    line-height: 20px;
+}
+
+.agent-composer__actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    align-self: flex-end;
+    gap: 2px;
 }
 .agent-composer__input::placeholder { color: var(--agent-muted); }
 
 .agent-composer__send {
-    position: absolute;
-    right: 8px;
-    bottom: 8px;
+    flex: none;
     width: 34px;
     height: 34px;
     border-radius: 50%;
@@ -490,9 +584,7 @@ body.agent-dock-top .agent-docked .agent-resize-handle:not(.agent-resize-s) { di
 .agent-composer__send:disabled { opacity: 0.35; cursor: default; }
 
 .agent-composer__attach {
-    position: absolute;
-    right: 48px;
-    bottom: 8px;
+    flex: none;
     width: 34px;
     height: 34px;
     border-radius: 50%;
@@ -510,9 +602,7 @@ body.agent-dock-top .agent-docked .agent-resize-handle:not(.agent-resize-s) { di
 
 /* Native voice input (not in the reference; same button style). */
 .agent-composer__mic {
-    position: absolute;
-    right: 84px;
-    bottom: 8px;
+    flex: none;
     width: 34px;
     height: 34px;
     border-radius: 50%;
@@ -536,6 +626,27 @@ body.agent-dock-top .agent-docked .agent-resize-handle:not(.agent-resize-s) { di
     margin-top: 4px;
     padding-inline-start: 2px;
 }
+/* In the task box the picker is a round shield button beside the microphone; its
+   menu lines up with the inline-end edge. */
+.agent-mode--icon {
+    margin-top: 0;
+    padding-inline-start: 0;
+}
+.agent-mode--icon .agent-mode__trigger {
+    width: 34px;
+    height: 34px;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+}
+.agent-mode--icon .agent-mode__menu {
+    left: auto;
+    right: 0;
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+}
+
 .agent-mode__trigger {
     display: inline-flex;
     align-items: center;
