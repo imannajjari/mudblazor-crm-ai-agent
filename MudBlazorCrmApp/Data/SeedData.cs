@@ -39,15 +39,21 @@ public static class SeedData
         }
 
         var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
-        var role = await roleManager.CreateAsync(new() { Name = "Administrator" });
-        if (!role.Succeeded)
+        // The role may already exist when an earlier start created it and then failed before any user
+        // was saved (weak bootstrap password, image error). Treating that as an error would leave the
+        // database permanently half-seeded, so only create the role when it is missing.
+        if (!await roleManager.RoleExistsAsync("Administrator"))
         {
-            // A failed role create used to surface as the confusing "FOREIGN KEY constraint failed"
-            // from the later AddToRoleAsync (null user id), see the iman seed comment below
-            // (review L-new-3). Stop here and say what is actually wrong.
-            SeedLog.Fatal("Could not create the Administrator role on a fresh database: {Errors}",
-                string.Join("; ", role.Errors.Select(e => e.Description)));
-            return;
+            var role = await roleManager.CreateAsync(new() { Name = "Administrator" });
+            if (!role.Succeeded)
+            {
+                // A failed role create used to surface as the confusing "FOREIGN KEY constraint failed"
+                // from the later AddToRoleAsync (null user id), see the iman seed comment below
+                // (review L-new-3). Stop here and say what is actually wrong.
+                SeedLog.Fatal("Could not create the Administrator role on a fresh database: {Errors}",
+                    string.Join("; ", role.Errors.Select(e => e.Description)));
+                return;
+            }
         }
 
         if (!isDevelopment)
