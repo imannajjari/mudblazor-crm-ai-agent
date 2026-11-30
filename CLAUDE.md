@@ -47,7 +47,7 @@ dotnet run --project MudBlazorCrmApp/MudBlazorCrmApp.csproj --launch-profile htt
 
 1. **Seed data.** In the `Development` environment a fresh database is seeded with demo users and sample CRM rows (`MudBlazorCrmApp/Data/SeedData.cs`, `MudBlazorCrmApp/*.Data.json`). Outside Development only a bootstrap admin is created, from `Seed:AdminEmail` / `Seed:AdminPassword`.
 2. **Enable the agent.** `Agent:Enabled` is `false` in `appsettings.json`. Turn it on and point it at a model server in `MudBlazorCrmApp/appsettings.Development.json` (git-ignored; it holds a plaintext API key on the developer machine — never commit it) or with `dotnet user-secrets set "Agent:ApiKey" "<key>"` in `MudBlazorCrmApp`. `Agent:Provider` is `OpenAiCompatible` (default) or `Anthropic`. Every option and its default is in `Services/Agent/AgentOptions.cs`.
-3. **Sign in, open the agent panel** (docked right bar on wide screens, top band on narrow ones) and pick a mode: Manual (asks before every write), Semi-Auto, Auto.
+3. **Sign in, open the agent panel** (docked side bar on the left edge on wide screens, top band on narrow ones; see `agent-dock-left` in `agent-panel.css`) and pick a mode: Manual (asks before every write), Semi-Auto, Auto.
 4. **Suggested demo prompts** (Persian or English): "How many customers do we have?" (read), "How do I add a lead?" (how-to, answered from `crm-guide.md`), "Open the pipeline page" (navigation), "Add a customer named X" (write, with permission prompt), "Delete customer X" (delete is guarded and asks by name).
 5. **Regression evidence.** `AgentEvaluation40QTests` and the permanent safety set run in `dotnet test`; live runs are described in `browser-40q-report.md` and the `e2e` suites.
 
