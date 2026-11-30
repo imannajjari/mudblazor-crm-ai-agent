@@ -21,7 +21,7 @@ public sealed partial class AgentSafetyState
     [GeneratedRegex(@"^([a-zA-Z]:\\|/tmp/|/var/|data:[^;]+;base64,)", RegexOptions.IgnoreCase)]
     private static partial Regex FileValuePattern();
 
-    // Kept aligned with the JS snapshot masking regex in agentDriver.js so the ledger never
+    // Kept aligned with the JS label-masking regex (js/agent/02-AgentRisk.js) so the ledger never
     // logs a value the snapshot showed masked.
     [GeneratedRegex(@"((?<![a-z])(password|token|secret|code|key|auth)(?![a-z])|رمز|عبور|کارت|شناسه)", RegexOptions.IgnoreCase)]
     private static partial Regex SensitiveLabelPattern();
@@ -34,16 +34,11 @@ public sealed partial class AgentSafetyState
     public bool HasAskedFileSaveConfirm { get; private set; }
     public bool AutoAdviceNudged { get; private set; }
     public string? SelectedRecordHint { get; set; }
-    /// <summary>Set after a save action that closed a dialog. Prevents repeat "add" without verification.</summary>
-    public bool JustSavedNewRecord { get; private set; }
     private string _userEvidence = string.Empty;
 
     public void MarkDirty() => HasUnsavedChanges = true;
     // Batch-scoped on purpose: one confirmation covers the whole attachment-backed import.
     public void MarkSaved() => HasUnsavedChanges = false;
-    /// <summary>Marks that a record was just added (dialog save that closed the dialog).</summary>
-    public void MarkJustSavedNewRecord() => JustSavedNewRecord = true;
-    public void ClearJustSavedNewRecord() => JustSavedNewRecord = false;
     public void MarkRead() => HasReadBeforeDelete = true;
     public void MarkDeleteRefused() => DeleteRefused = true;
     public void MarkFileSaveConfirmed() => HasAskedFileSaveConfirm = true;
@@ -83,6 +78,7 @@ public sealed partial class AgentSafetyState
         HasAskedFileSaveConfirm = false;
         AutoAdviceNudged = false;
         SelectedRecordHint = null;
+        AddDialogOpen = false;
         JustSavedNewRecord = false;
         _userEvidence = string.Empty;
     }
@@ -191,16 +187,6 @@ public sealed partial class AgentSafetyState
     public string? CheckFinishOrNavAllowed() =>
         HasUnsavedChanges
             ? "Unsaved changes exist on the current form. Save or cancel them before finishing or navigating away."
-            : null;
-
-    /// <summary>
-    /// Guards against clicking a save/add button twice in a row when the first save already
-    /// closed the dialog (duplicate-record guard). The model may see "btn_افزودن" on the list
-    /// page after a successful dialog add and retry. Reset clears the flag.
-    /// </summary>
-    public string? CheckRepeatAdd() =>
-        JustSavedNewRecord
-            ? "A new record was just saved successfully (the dialog closed). Do not click the add button again on the list page unless the user explicitly asks to add another record. Call `scan_screen` or `scan_menus` first to verify, or proceed to `finish`."
             : null;
 
     public static string? FindEmptyRequiredField(string snapshotJson)

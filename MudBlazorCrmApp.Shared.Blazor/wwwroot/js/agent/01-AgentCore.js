@@ -1,5 +1,6 @@
 // AgentCore.js — shared state and utility functions used by every other module.
-// No module-level side effects beyond setting up window.__agent.
+// Deliberate side effect: window.fetch is wrapped once to count in-flight requests, which is how
+// waitForSettle knows the page has calmed down after a click.
 
 (function () {
     "use strict";

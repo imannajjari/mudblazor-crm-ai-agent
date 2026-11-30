@@ -245,7 +245,7 @@ public class AgentPhase5GuardTests
         public (string Url, bool InDialog) ReadUrlAndDialog(string snapshotJson) => ("", false);
         public (string Text, string Risk) LookupAction(string snapshotJson, string id) => (id, "save");
         public string LookupFieldLabel(string snapshotJson, string id) => id;
-        public bool EvaluateSaveIncomplete(string clickResultJson, string snapshotJson, bool wasInDialog, string risk, string? previousTitle = null, bool previousHadNonEmptyFields = false) => false;
+        public bool EvaluateSaveIncomplete(string clickResultJson, string snapshotJson, bool wasInDialog, string risk, string? previousTitle, bool previousHadNonEmptyField) => false;
         public string Translate(string key) => key;
         public string LookupTerm(string term) => term;
         public JsonNode? TryParseNode(string json) { try { return JsonNode.Parse(json); } catch (JsonException) { return null; } }

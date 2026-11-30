@@ -1,13 +1,26 @@
-// 99-AgentBoot.js — assembles the final window.crmAgentDriver from all __agent modules.
-// Modules have already been loaded by agentDriver.js. This file adds the fingerprint
-// wrapper and exposes the public API.
+// 99-AgentBoot.js — imports every driver module, then assembles window.crmAgentDriver from them.
+// The import order below IS the registration order; AgentJsGraphContractTests fails when a file in
+// js/agent is not imported here.
+
+import './01-AgentCore.js';
+import './02-AgentRisk.js';
+import './03-AgentSnapshot.js';
+import './04-AgentFields.js';
+import './05-AgentActions.js';
+import './06-AgentGrid.js';
+import './07-AgentNav.js';
+import './08-AgentFilters.js';
+import './09-AgentFileUpload.js';
+import './10-AgentVoice.js';
+import './11-AgentUI.js';
+import './12-AgentState.js';
 
 (function () {
     "use strict";
 
     const A = window.__agent;
     if (!A) {
-        console.error('AgentBoot: __agent is undefined. Ensure 01-AgentCore.js loaded first.');
+        console.error('AgentBoot: __agent is undefined - 01-AgentCore.js did not execute.');
         return;
     }
 
@@ -50,6 +63,9 @@
         bindDockEdge:          A.bindDockEdge,
         swapDashboardCards:     A.swapDashboardCards,
         bindFileDrop:          A.bindFileDrop,
+        // Probed by AgentPanel before any other JS interop: separates "driver not loaded" from
+        // "storage unavailable", so a broken driver is reported instead of half-working silently.
+        isReady:                () => true,
     };
 
     // Fingerprint wrapper: append screen fingerprint to every JSON tool result.
@@ -69,6 +85,15 @@
                 return JSON.stringify(parsed);
             } catch { return res; }
         };
+    }
+
+    // A feature module that failed to execute leaves its api entries undefined. Publishing a half
+    // driver would let the panel report actions it cannot perform, so refuse to expose it instead.
+    const required = ['captureSnapshot', 'clickAction', 'setField', 'scanMenus', 'loadPanelState', 'startVoiceInput', 'stopVoiceInput'];
+    const missing = required.filter((k) => typeof api[k] !== 'function');
+    if (missing.length) {
+        console.error('AgentBoot: driver has no ' + missing.join(', ') + ' - crmAgentDriver stays undefined.');
+        return;
     }
 
     let lastPhone = A.isPhone();

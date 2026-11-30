@@ -1,25 +1,5 @@
-// Synchronously loads all agent modules using document.write
-// (safe during initial head parse when this script runs from index.html).
-
-(function () {
-    'use strict';
-    var base = '_content/MudBlazorCrmApp.Shared.Blazor/js/agent/';
-    var modules = [
-        '01-AgentCore.js',
-        '02-AgentRisk.js',
-        '03-AgentSnapshot.js',
-        '04-AgentFields.js',
-        '05-AgentActions.js',
-        '06-AgentGrid.js',
-        '07-AgentNav.js',
-        '08-AgentFilters.js',
-        '09-AgentFileUpload.js',
-        '10-AgentVoice.js',
-        '11-AgentUI.js',
-        '12-AgentState.js',
-        '99-AgentBoot.js'
-    ];
-    for (var i = 0; i < modules.length; i++) {
-        document.write('<script src="' + base + modules[i] + '"><\/script>');
-    }
-})();
+// Entry point of the assistant driver, loaded by index.html as a module.
+// 99-AgentBoot.js imports every feature module, so the import graph IS the load order: ESM executes
+// each dependency depth-first before the importing file's body, and paths resolve against this file's
+// own URL. No injected markup, no parser blocking, no hand-maintained script list.
+import './agent/99-AgentBoot.js';
