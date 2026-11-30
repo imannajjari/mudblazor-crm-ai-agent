@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.JSInterop;
 
 namespace MudBlazorCrmApp.Shared.Blazor.Services.Agent;
 
@@ -32,6 +33,8 @@ public interface IAgentUiHost
         string? previousTitle, bool previousHadNonEmptyField);
     string Translate(string key);
     string LookupTerm(string term);
+    /// <summary>Debug channel for the driver-side plumbing; the real host logs it (review L-new-2).</summary>
+    void LogUiDebug(string message, Exception? exception = null) { }
     JsonNode? TryParseNode(string json);
     bool IsVisionEnabled => true;
     Task ClearPanelStateAsync(CancellationToken ct = default) => Task.CompletedTask;
@@ -239,6 +242,12 @@ public sealed class CloseComboHandler : IUiToolHandler
 
 public sealed class ClickActionHandler : IUiToolHandler
 {
+    // Polling budget for the post-click toast: a fixed 600ms sleep missed slow API responses and
+    // let a refused delete go unremembered, so poll the snackbar and exit as soon as it appears
+    // (review N3, 2026-11-30). Success toasts land just as fast, so the happy path stays quick.
+    private const int DestructiveToastWaitMs = 1500;
+    private const int DestructiveToastPollMs = 150;
+
     public string ToolName => "click_action";
     public async Task<UiToolResult> ExecuteAsync(JsonElement args, UiToolContext ctx, CancellationToken ct)
     {
@@ -270,12 +279,17 @@ public sealed class ClickActionHandler : IUiToolHandler
         if (wrongRecordErr != null)
             return new(JsonSerializer.Serialize(new { ok = false, blocked = true, reason = wrongRecordErr }), false, null, ctx.CurrentSnapshotJson);
 
-        if (risk == "save")
+        if (risk is "save" or "outbound")
         {
             var fileSaveErr = ctx.Safety.CheckFileSaveConfirmationNeeded(risk);
             if (fileSaveErr != null)
                 return new(JsonSerializer.Serialize(new { ok = false, blocked = true, needsConfirmation = true, reason = fileSaveErr }), false, null, ctx.CurrentSnapshotJson);
+        }
 
+        // Only a real save is blocked by an empty required field: an outbound click (Download, Pay, ...)
+        // on a page that happens to contain an unrelated empty required filter must not be refused.
+        if (risk == "save")
+        {
             var missingReq = AgentSafetyState.FindEmptyRequiredField(ctx.CurrentSnapshotJson);
             if (missingReq != null)
                 return new(JsonSerializer.Serialize(new { ok = false, blocked = true, reason = $"Required field '{missingReq}' is empty. Fill it or ask the user before saving." }), false, null, ctx.CurrentSnapshotJson);
@@ -287,7 +301,8 @@ public sealed class ClickActionHandler : IUiToolHandler
             if (readPrereqErr != null)
                 return new(JsonSerializer.Serialize(new { ok = false, blocked = true, reason = readPrereqErr }), false, null, ctx.CurrentSnapshotJson);
 
-            var deleteBlocker = AgentSafetyState.CheckDeleteBlockers(ctx.CurrentSnapshotJson, targetName);
+            var deleteBlocker = ctx.Safety.DeleteBlockerFor(targetName)
+                ?? AgentSafetyState.CheckDeleteBlockers(ctx.CurrentSnapshotJson, targetName);
             if (deleteBlocker != null)
             {
                 ctx.Safety.MarkDeleteRefused();
@@ -303,10 +318,27 @@ public sealed class ClickActionHandler : IUiToolHandler
             return new(JsonSerializer.Serialize(new { ok = false, blocked = true, deleteRefused = risk == "destructive", reason = blockReason }), false, null, ctx.CurrentSnapshotJson);
         }
 
+        // Taken BEFORE the click: a toast that renders while the click settles is then recognised as
+        // this click's own (fast wait), and a toast that was already visible can never be blamed on it.
+        var toastBaseline = risk == "destructive"
+            ? await ReadToastTextsAsync(ctx, ct, true) ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            : null;
         var res = await ctx.Host.InvokeDriverStringAsync("clickAction", ct, id);
         var targetNote = string.IsNullOrWhiteSpace(targetName) ? "" : $" ({targetName})";
         ctx.Ledger.Add($"کلیک دکمه|{actionText}{targetNote} [{risk}]");
+        // A destructive click fires an async API call; its toast (success or "قابل حذف نیست")
+        // renders after the fetch settles. Wait for it to appear instead of sleeping blindly.
+        if (risk == "destructive")
+            await WaitForToastAsync(ctx, toastBaseline!, ct);
         var snap = await ctx.Host.CaptureSnapshotAsync(ct);
+        if (risk == "destructive")
+        {
+            // Remember the failure per target so a retry of THIS record is refused with the real
+            // reason, while a later delete of a different record is not contaminated by this toast.
+            var blockerText = ExtractBlockerText(snap, toastBaseline!);
+            if (blockerText != null)
+                ctx.Safety.RememberDeleteBlocker(targetName, blockerText);
+        }
         var saveDidNotComplete = ctx.Host.EvaluateSaveIncomplete(res, snap, wasInDialog, risk,
             prevForm?.Title, prevForm?.HasNonEmptyField == true);
         var (_, nowInDialog) = ctx.Host.ReadUrlAndDialog(snap);
@@ -327,6 +359,77 @@ public sealed class ClickActionHandler : IUiToolHandler
         if ((risk is "save" or "destructive" && !saveDidNotComplete) || (wasInDialog && !nowInDialog))
             ctx.Safety.MarkSaved();
         return new(JsonSerializer.Serialize(new { result = ctx.Host.TryParseNode(res), saveDidNotComplete, snapshot = ctx.Host.TryParseNode(snap) }), false, null, snap);
+    }
+
+    /// <summary>
+    /// Waits for a toast that THIS click produced. Baseline matters (review M2-new): snackbars linger
+    /// for seconds, so any visible toast from an earlier step would end the wait before this delete's
+    /// own toast rendered, and the blocker would never be remembered. Only a NEW text releases the wait.
+    /// </summary>
+    private static async Task WaitForToastAsync(UiToolContext ctx, HashSet<string> baseline, CancellationToken ct)
+    {
+        var deadline = Environment.TickCount64 + DestructiveToastWaitMs;
+        while (true)
+        {
+            var current = await ReadToastTextsAsync(ctx, ct, false);
+            if (current == null)
+                return; // driver went away mid-click: no toast will ever arrive, stop burning the budget
+            if (current.Except(baseline).Any())
+                return;
+            var remaining = deadline - Environment.TickCount64;
+            if (remaining <= 0)
+                return;
+            await Task.Delay(Math.Min(DestructiveToastPollMs, (int)remaining), ct);
+        }
+    }
+
+    /// <summary>Visible snackbar texts as a set; null when the driver call itself failed.</summary>
+    private static async Task<HashSet<string>?> ReadToastTextsAsync(UiToolContext ctx, CancellationToken ct, bool firstProbe)
+    {
+        try
+        {
+            var json = await ctx.Host.InvokeDriverStringAsync("getToastTexts", ct);
+            var texts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (string.IsNullOrWhiteSpace(json))
+                return texts;
+            // Parse, never string-compare: a formatting change in the JS would break an "[]" check.
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind == JsonValueKind.Array)
+                foreach (var t in doc.RootElement.EnumerateArray())
+                    if (t.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(t.GetString()))
+                        texts.Add(t.GetString()!);
+            return texts;
+        }
+        catch (JsonException ex)
+        {
+            ctx.Host.LogUiDebug("getToastTexts returned a non-JSON payload (driver contract broken?).", ex);
+            return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        }
+        catch (JSException ex)
+        {
+            ctx.Host.LogUiDebug((firstProbe ? "initial " : "") + "getToastTexts probe failed: driver unavailable.", ex);
+            return null;
+        }
+    }
+
+    /// <summary>First blocker phrase in the snapshot's inUseSummary or toasts (post-delete failure).</summary>
+    private static string? ExtractBlockerText(string snapshotJson, IReadOnlySet<string> staleToasts)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(snapshotJson);
+            var root = doc.RootElement;
+            if (root.TryGetProperty("inUseSummary", out var sum) && sum.ValueKind == JsonValueKind.String
+                && AgentSafetyState.IsDeleteBlockerText(sum.GetString()))
+                return sum.GetString();
+            if (root.TryGetProperty("toasts", out var toasts) && toasts.ValueKind == JsonValueKind.Array)
+                foreach (var t in toasts.EnumerateArray())
+                    if (t.ValueKind == JsonValueKind.String && AgentSafetyState.IsDeleteBlockerText(t.GetString())
+                        && !staleToasts.Contains(t.GetString()!))
+                        return t.GetString();
+        }
+        catch (JsonException) { /* invalid snapshot: no blocker claim */ }
+        return null;
     }
 }
 

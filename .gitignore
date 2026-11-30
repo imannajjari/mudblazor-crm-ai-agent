@@ -411,3 +411,8 @@ e2e/test-results/
 
 # Local dev config (holds a plaintext LLM ApiKey on this machine; never commit)
 MudBlazorCrmApp/appsettings.Development.json
+
+# Runtime uploads. The 65 images referenced by the seed *.Data.json files stay tracked (tracked files
+# are not affected by this rule); every other upload is runtime output. A new seed image needs "git add -f".
+MudBlazorCrmApp.Blazor/wwwroot/upload/
+MudBlazorCrmApp/wwwroot/upload/

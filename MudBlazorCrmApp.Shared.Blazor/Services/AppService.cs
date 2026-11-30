@@ -2,8 +2,10 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Web;
+using MudBlazorCrmApp.Shared;
 using MudBlazorCrmApp.Shared.Blazor.Authorization;
 using MudBlazorCrmApp.Shared.Blazor.Models;
 using MudBlazorCrmApp.Shared.Models;
@@ -12,24 +14,96 @@ namespace MudBlazorCrmApp.Shared.Blazor.Services;
 
 public class AppService(
     HttpClient httpClient,
-    AuthenticationStateProvider authenticationStateProvider)
+    AuthenticationStateProvider authenticationStateProvider,
+    AppText text)
 {
     private readonly IdentityAuthenticationStateProvider authenticationStateProvider
             = authenticationStateProvider as IdentityAuthenticationStateProvider
                 ?? throw new InvalidOperationException();
 
-    private static async Task HandleResponseErrorsAsync(HttpResponseMessage response)
+    private async Task HandleResponseErrorsAsync(HttpResponseMessage response)
     {
         if (!response.IsSuccessStatusCode
             && response.StatusCode != HttpStatusCode.Unauthorized
             && response.StatusCode != HttpStatusCode.NotFound)
         {
             var message = await response.Content.ReadAsStringAsync();
-            throw new Exception(message);
+            throw new Exception(DescribeApiError(message, text));
         }
 
         response.EnsureSuccessStatusCode();
     }
+
+    /// <summary>
+    /// The API returns machine-readable errors ({ code, count, message }) — see DeleteGuard and
+    /// ApiExceptionFilter — instead of the 500 HTML page. Map known codes to the UI language so the
+    /// snackbar (and the agent's page snapshot) shows a short, real message. The fa/en texts for
+    /// the delete-block codes contain the "قابل حذف نیست"/"cannot be deleted" phrases the agent
+    /// delete-blocker pattern matches; DeleteErrorContractTests enforces that coupling.
+    /// internal static for the mapping tests (review N5): every ApiErrorCodes entry must have a
+    /// case here.
+    /// </summary>
+    internal static string DescribeApiError(string body, AppText text)
+    {
+        // Never paste an HTML error page (dev-server 500) into the snackbar/agent snapshot;
+        // check before attempting a JSON parse.
+        if (string.IsNullOrWhiteSpace(body) || body.TrimStart().StartsWith('<'))
+        {
+            return text["UI_SERVER_ERROR"];
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            var root = doc.RootElement;
+            if (root.TryGetProperty("code", out var codeEl) && codeEl.ValueKind == JsonValueKind.String)
+            {
+                switch (codeEl.GetString())
+                {
+                    case ApiErrorCodes.HasDependents:
+                        var count = root.TryGetProperty("count", out var cEl) && cEl.TryGetInt32(out var n) ? n : 0;
+                        return string.Format(text["UI_DELETE_HAS_DEPENDENTS"], count);
+                    case ApiErrorCodes.FkConstraint:
+                        return text["UI_DELETE_FK_BLOCKED"];
+                    case ApiErrorCodes.FkInvalidReference:
+                        return text["UI_FK_INVALID_REFERENCE"];
+                    case ApiErrorCodes.ConcurrencyConflict:
+                        return text["UI_CONFLICT"];
+                }
+            }
+            foreach (var prop in new[] { "message", "detail", "title" })
+            {
+                if (root.TryGetProperty(prop, out var mEl) && mEl.ValueKind == JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(mEl.GetString()))
+                {
+                    var message = mEl.GetString()!.Trim();
+                    return LooksLikeServerInternals(message) ? text["UI_SERVER_ERROR"] : message;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // not JSON: fall through to the raw body
+        }
+
+        var raw = body.Trim();
+        return LooksLikeServerInternals(raw) ? text["UI_SERVER_ERROR"] : raw;
+    }
+
+    /// <summary>
+    /// A developer exception page or an unhandled-exception dump (stack frames, provider error text,
+    /// very long bodies) must never reach the snackbar or the agent's page snapshot.
+    /// </summary>
+    private static bool LooksLikeServerInternals(string message) =>
+        message.Length > 300
+        || message.Contains("\n   at ", StringComparison.Ordinal)
+        || message.Contains(" at Microsoft.", StringComparison.Ordinal)
+        || message.Contains(" at System.", StringComparison.Ordinal)
+        || message.Contains("Exception:", StringComparison.OrdinalIgnoreCase)
+        || message.Contains("SQLite Error", StringComparison.OrdinalIgnoreCase)
+        || message.Contains("SqlException", StringComparison.OrdinalIgnoreCase)
+        || message.Contains("DbUpdateException", StringComparison.OrdinalIgnoreCase)
+        || message.Contains("Stack trace", StringComparison.OrdinalIgnoreCase);
 
     public class ODataResult<T>
     {

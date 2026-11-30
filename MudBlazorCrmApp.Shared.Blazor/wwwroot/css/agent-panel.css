@@ -230,30 +230,43 @@ body.mud-application-dark-mode [data-agent-panel] {
     flex-direction: column;
 }
 
-/* ── Docked layout, reference agentDock.scss (2026-11-29) ──────────────────
-   The panel is docked by DEFAULT everywhere: a right bar under the app bar on
-   desktop (the page shrinks by the bar width; its left edge is draggable), and a
+/* ── Docked layout, reference agentDock.scss (2026-11-29, moved to the left
+   side per user request 2026-11-30) ──────────────────────────────────────────
+   The panel is docked by DEFAULT everywhere: a LEFT bar under the app bar on
+   desktop (the page shrinks by the bar width; its right edge is draggable), and a
    band under the app bar up to 1023px whose height follows its content.
    The large movable window is an opt-in via the Expand button, in every variant.
-   crmAgentDriver.applyDockMode sets body.agent-dock-right / agent-dock-top;
+   crmAgentDriver.applyDockMode sets body.agent-dock-left / agent-dock-top;
    sizes live as CSS vars so a drag costs no Blazor round-trip. */
-body.agent-dock-right { --agent-dock-w: 380px; }
+body.agent-dock-left { --agent-dock-w: 380px; }
 
-body.agent-dock-right .mud-main-content { padding-right: var(--agent-dock-w, 380px); }
+body.agent-dock-left .mud-main-content { padding-left: var(--agent-dock-w, 380px); }
 /* MudBlazor offsets the fixed appbar BY padding-top on .mud-main-content, so the strip rule
    must ADD the appbar height, not replace it (review 2026-11-29: content hid under the band). */
 body.agent-dock-top .mud-main-content { padding-top: calc(var(--agent-appbar-h, 64px) + var(--agent-dock-h, 0px)); }
 
-/* Docked sits UNDER MudBlazor's drawer (z 1200) and dialogs (z 1300): this RTL app's nav drawer
-   opens from the physical right and page-level confirm dialogs must not be covered by the pinned
-   rail/band. Float mode keeps z 1450 above them. */
-.agent-floating-panel.agent-panel__body.agent-docked { z-index: 1100; }
+/* Docked sits ABOVE MudBlazor's drawer (z 1200) and dialogs (z 1300): the user wants the
+   agent panel reachable while a confirm dialog is open (user request 2026-11-30). Nothing
+   important gets covered: the rail lives on the physical LEFT, clear of this RTL app's
+   right-side nav drawer, and dialogs are centered. Float mode keeps z 1450. */
+.agent-floating-panel.agent-panel__body.agent-docked { z-index: 1400; }
 
-body.agent-dock-right .agent-panel__body.agent-docked {
+/* Snackbars must sit above the docked agent rail (1400) and dialogs (1300) so the delete-block
+   toast is visible next to the 380px left rail, not hidden behind it (review I2).
+   Set on the element, NOT through --mud-zindex-snackbar: MudBlazor.min.css only USES that variable
+   (no definition), and MudThemeProvider defines it at runtime in an inline <style> appended AFTER
+   these <link>s, so a static :root rule in this file loses on source order (review N8-new).
+   An id selector (specificity 1,0,0) also outranks MudBlazor's own
+   `#mud-snackbar-container { z-index: var(--mud-zindex-snackbar) }` because agent-panel.css loads
+   later in index.html. Verified in-browser: getComputedStyle(...).zIndex === 1500 with a live
+   snackbar on screen (2026-11-30). */
+#mud-snackbar-container { z-index: 1500; }
+
+body.agent-dock-left .agent-panel__body.agent-docked {
     top: var(--agent-appbar-h, 64px);
     bottom: 0;
-    right: 0;
-    left: auto;
+    left: 0;
+    right: auto;
     width: var(--agent-dock-w, 380px);
     height: auto;
     min-width: 0;
@@ -262,7 +275,7 @@ body.agent-dock-right .agent-panel__body.agent-docked {
     max-height: none;
     border-radius: 0;
     /* reference side-bar look: flat edge facing the page, no floating ring */
-    box-shadow: inset 1px 0 0 var(--agent-border), -4px 0 16px rgba(0, 0, 0, 0.08) !important;
+    box-shadow: inset -1px 0 0 var(--agent-border), 4px 0 16px rgba(0, 0, 0, 0.08) !important;
 }
 
 body.agent-dock-top .agent-panel__body.agent-docked {
@@ -288,14 +301,14 @@ body.agent-dock-top .agent-panel__body.agent-docked {
    dedicated .agent-panel__edge strip below instead. */
 .agent-docked .agent-resize-handle { display: none; }
 
-/* The left edge of the side bar: drag it to change the bar width (and the page gutter). */
+/* The right edge of the side bar: drag it to change the bar width (and the page gutter). */
 .agent-panel__edge { display: none; }
-body.agent-dock-right .agent-panel__edge {
+body.agent-dock-left .agent-panel__edge {
     display: block;
     position: absolute;
     top: 0;
     bottom: 0;
-    left: -3px;
+    right: -3px;
     width: 8px;
     z-index: 6;
     cursor: col-resize;
@@ -640,12 +653,21 @@ body.agent-dock-top .agent-mode__menu {
     border: 0;
     border-radius: 50%;
 }
+/* The icon menu anchors on the container's inline-start edge — in RTL that is the physical RIGHT
+   edge, and the menu box grows leftward from there, staying INSIDE the panel. Anchoring on the
+   inline-END edge pushed it past the panel edge, and overflow:hidden clipped it to just the
+   number column (user screenshot 2026-11-30). */
 .agent-mode--icon .agent-mode__menu {
+    inset-inline-start: 0;
+    inset-inline-end: auto;
     left: auto;
-    right: 0;
-    inset-inline-start: auto;
-    inset-inline-end: 0;
+    right: auto;
 }
+/* Inside the permission/answer bar the shield sits below its own buttons, so the menu must
+   anchor to the WHOLE bar (not the shield) and open above it; otherwise it covers the
+   allow/deny buttons (user screenshot 2026-11-30). */
+[data-testid="agent-question"] { position: relative; }
+[data-testid="agent-question"] > .agent-mode--icon { position: static; }
 
 .agent-mode__trigger {
     display: inline-flex;

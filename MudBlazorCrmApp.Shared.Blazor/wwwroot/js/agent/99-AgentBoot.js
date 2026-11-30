@@ -28,6 +28,7 @@ import './12-AgentState.js';
         captureSnapshot:        A.captureSnapshot,
         captureVisibleText:     A.captureVisibleText,
         capturePicture:         A.capturePicture,
+        getToastTexts:          A.getToastTexts,
         setField:               A.setField,
         openCombo:              A.openCombo,
         pickOption:             A.pickOption,
@@ -99,7 +100,7 @@ import './12-AgentState.js';
     let lastPhone = A.isPhone();
     window.addEventListener('resize', () => {
         A.measureAppbar();
-        const docked = document.body.classList.contains('agent-dock-right') || document.body.classList.contains('agent-dock-top');
+        const docked = document.body.classList.contains('agent-dock-left') || document.body.classList.contains('agent-dock-top');
         if (docked) A.applyDockMode(true);
         const phone = A.isPhone();
         if (phone !== lastPhone && window.__agentPanelRef) {

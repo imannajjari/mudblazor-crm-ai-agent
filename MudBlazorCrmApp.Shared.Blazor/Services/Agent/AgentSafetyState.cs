@@ -26,6 +26,14 @@ public sealed partial class AgentSafetyState
     [GeneratedRegex(@"((?<![a-z])(password|token|secret|code|key|auth)(?![a-z])|رمز|عبور|کارت|شناسه)", RegexOptions.IgnoreCase)]
     private static partial Regex SensitiveLabelPattern();
 
+    // Kept aligned with the JS delete-blocker regex (js/agent/03-AgentSnapshot.js detectDeleteBlocker);
+    // DeleteErrorContractTests enforces the caption coupling on the C# side.
+    [GeneratedRegex(@"(in use|cannot delete|cannot be deleted|referenced by|has related|در حال استفاده|قابل حذف نیست|امکان حذف)", RegexOptions.IgnoreCase)]
+    private static partial Regex DeleteBlockerPattern();
+
+    public static bool IsDeleteBlockerText(string? text) =>
+        !string.IsNullOrWhiteSpace(text) && DeleteBlockerPattern().IsMatch(text);
+
     public bool HasUnsavedChanges { get; private set; }
     public bool DeleteTaskRequested { get; set; }
     public bool HasReadBeforeDelete { get; private set; }
@@ -34,6 +42,36 @@ public sealed partial class AgentSafetyState
     public bool HasAskedFileSaveConfirm { get; private set; }
     public bool AutoAdviceNudged { get; private set; }
     public string? SelectedRecordHint { get; set; }
+
+    // Review M2 (2026-11-30): a failed delete's blocker is remembered PER TARGET. A leftover toast
+    // about one record must not refuse a later legitimate delete of a different record.
+    // Lifetime (review N7): per task — ResetSafety() clears it, so if the user unblocks the record
+    // (deletes the dependents) mid-task, the retry happens in the next task, not this one.
+    private string? _deleteBlockedTarget;
+    private string? _deleteBlockerReason;
+
+    public void RememberDeleteBlocker(string? targetName, string reason)
+    {
+        _deleteBlockedTarget = string.IsNullOrWhiteSpace(targetName) ? null : targetName.Trim();
+        _deleteBlockerReason = reason;
+    }
+
+    /// <summary>
+    /// The remembered delete-block reason, but only for the SAME record. Matching is one-directional
+    /// prefix, not Contains (review N2): a fuzzy hit sets DeleteRefused and CheckReplacedDelete then
+    /// locks every remaining write in the task. The requested name may extend the remembered one
+    /// ("Acme Corp" also covers "Acme Corp Ltd"), never the other way round: a remembered
+    /// "Acme Corp" must not capture a request for the different record "Acme".
+    /// </summary>
+    public string? DeleteBlockerFor(string? targetName)
+    {
+        if (_deleteBlockerReason == null || _deleteBlockedTarget == null || string.IsNullOrWhiteSpace(targetName))
+            return null;
+        var t = targetName.Trim();
+        var same = t.Equals(_deleteBlockedTarget, StringComparison.OrdinalIgnoreCase)
+            || t.StartsWith(_deleteBlockedTarget + " ", StringComparison.OrdinalIgnoreCase);
+        return same ? _deleteBlockerReason : null;
+    }
     private string _userEvidence = string.Empty;
 
     public void MarkDirty() => HasUnsavedChanges = true;
@@ -80,6 +118,8 @@ public sealed partial class AgentSafetyState
         SelectedRecordHint = null;
         AddDialogOpen = false;
         JustSavedNewRecord = false;
+        _deleteBlockedTarget = null;
+        _deleteBlockerReason = null;
         _userEvidence = string.Empty;
     }
 
@@ -112,12 +152,12 @@ public sealed partial class AgentSafetyState
     }
 
     public string? CheckReplacedDelete(string risk) =>
-        DeleteRefused && risk is "save" or "write"
+        DeleteRefused && risk is "save" or "write" or "outbound"
             ? "Cannot perform write or replacement actions after a delete action was refused in this task."
             : null;
 
     public string? CheckFileSaveConfirmationNeeded(string risk) =>
-        HasAttachmentsInTask && HasUnsavedChanges && risk == "save" && !HasAskedFileSaveConfirm
+        HasAttachmentsInTask && HasUnsavedChanges && risk is "save" or "outbound" && !HasAskedFileSaveConfirm
             ? "You filled data during a task with attached files. Ask the user via ask_user to confirm before saving."
             : null;
 

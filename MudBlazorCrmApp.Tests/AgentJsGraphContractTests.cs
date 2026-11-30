@@ -90,6 +90,143 @@ public class AgentJsGraphContractTests
     }
 
     [Fact]
+    public void EveryStringInvokedDriverFunction_ReturnsAString()
+    {
+        // Sister test of EveryDriverNameInvokedFromCSharp: existence is not enough, the channel
+        // matters. Anything reached through InvokeDriverStringAsync / InvokeAsync<string> is
+        // deserialized as a C# string, so returning a bare array or object throws JsonException on
+        // the .NET side and the whole tool call fails (review M1-new, 2026-11-30: getToastTexts
+        // returned a raw Array.from(...) and EVERY destructive click broke).
+        var stringFns = InvokedDriverNames(stringChannelOnly: true);
+        Assert.True(stringFns.Count >= 15, "the string-channel scan looks broken, only found: " + stringFns.Count);
+
+        var jsSources = AgentJsSources();
+        var offenders = new List<string>();
+        foreach (var fn in stringFns)
+        {
+            var bodies = jsSources
+                .Select(src => FunctionBody(src, fn))
+                .Where(b => b != null)
+                .ToList();
+            Assert.True(bodies.Count > 0, $"no JS definition found for crmAgentDriver.{fn}");
+
+            foreach (var body in bodies)
+            {
+                // String-producing shapes used by this driver: JSON.stringify, string literals,
+                // joined text, or a Promise resolving one (Blazor awaits it). Anything else that
+                // hands back a JS array/object is a contract break.
+                var ok = body!.Contains("JSON.stringify(") || body.Contains(".join(")
+                    || Regex.IsMatch(body, @"return\s*['""`]") || body.Contains("new Promise(")
+                    || Regex.IsMatch(body, @"return\s+[A-Za-z_$][A-Za-z0-9_$]*\(");   // delegates to a helper
+                if (!ok)
+                    offenders.Add(fn + "  [" + FirstReturn(body) + "]");
+            }
+        }
+
+        Assert.False(offenders.Count > 0,
+            "invoked from C# as InvokeAsync<string> but the JS body never produces a string: "
+            + string.Join(", ", offenders));
+    }
+
+    /// <summary>Driver fn names C# reaches, optionally only through the string-returning channel.</summary>
+    private static SortedSet<string> InvokedDriverNames(bool stringChannelOnly)
+    {
+        var repoRoot = LocateSharedBlazor().Parent!.FullName;
+        var names = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var file in Directory.EnumerateFiles(repoRoot, "*.cs", SearchOption.AllDirectories)
+                     .Concat(Directory.EnumerateFiles(repoRoot, "*.razor", SearchOption.AllDirectories)))
+        {
+            if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") ||
+                file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")) continue;
+            var text = File.ReadAllText(file);
+            if (!stringChannelOnly)
+                foreach (Match m in Regex.Matches(text, "\"crmAgentDriver\\.([A-Za-z_][A-Za-z0-9_]*)\""))
+                    names.Add(m.Groups[1].Value);
+            foreach (Match m in Regex.Matches(text, stringChannelOnly
+                         ? "InvokeDriverStringAsync\\(\\s*\"([A-Za-z_][A-Za-z0-9_]*)\""
+                         : "InvokeDriver(?:String|Void)Async\\(\\s*\"([A-Za-z_][A-Za-z0-9_]*)\""))
+                names.Add(m.Groups[1].Value);
+            foreach (Match m in Regex.Matches(text, "InvokeAsync<string>\\(\\s*\"crmAgentDriver\\.([A-Za-z_][A-Za-z0-9_]*)\""))
+                names.Add(m.Groups[1].Value);
+        }
+        return names;
+    }
+
+    private static List<string> AgentJsSources()
+    {
+        var jsDir = Path.Combine(LocateSharedBlazor().FullName, "wwwroot", "js");
+        return Directory.GetFiles(jsDir, "*.js", SearchOption.AllDirectories).Select(File.ReadAllText).ToList();
+    }
+
+    /// <summary>
+    /// Body of `function name(...) { ... }` (async allowed) with brace matching that ignores
+    /// comments and string literals — driver modules contain apostrophes inside comments, which a
+    /// naive scanner reads as an unterminated string.
+    /// </summary>
+    private static string? FunctionBody(string js, string name)
+    {
+        var m = Regex.Match(js, @"(?:async\s+)?function\s+" + Regex.Escape(name) + @"\s*\([^)]*\)\s*\{");
+        if (!m.Success) return null;
+
+        var i = m.Index + m.Length;
+        var start = i;
+        var depth = 1;
+        while (i < js.Length && depth > 0)
+        {
+            var c = js[i];
+            if (c == '/' && i + 1 < js.Length && js[i + 1] == '/')
+            {
+                while (i < js.Length && js[i] != '\n') i++;
+                continue;
+            }
+            if (c == '/' && i + 1 < js.Length && js[i + 1] == '*')
+            {
+                i += 2;
+                while (i + 1 < js.Length && !(js[i] == '*' && js[i + 1] == '/')) i++;
+                i += 2;
+                continue;
+            }
+            if (c is '\'' or '"')
+            {
+                var quote = c;
+                var j = i + 1;
+                while (j < js.Length && js[j] != quote && js[j] != '\n')
+                    j += js[j] == '\\' ? 2 : 1;
+                // No closing quote on the same line: it was an apostrophe inside prose, not a string.
+                if (j >= js.Length || js[j] != quote) { i++; continue; }
+                i = j + 1;
+                continue;
+            }
+            if (c == '`')
+            {
+                var j = i + 1;
+                while (j < js.Length && js[j] != '`') j += js[j] == '\\' ? 2 : 1;
+                i = j + 1;
+                continue;
+            }
+            if (c == '{') depth++;
+            else if (c == '}') depth--;
+            i++;
+        }
+        return depth == 0 ? js[start..(i - 1)] : null;
+    }
+
+    private static string FirstReturn(string body)
+    {
+        var m = Regex.Match(body, @"return\s*[^\r\n]{0,60}");
+        return m.Success ? m.Value.Trim() : "(no return)";
+    }
+
+    [Fact]
+    public void GetToastTexts_ReturnsJsonStringNotARawArray()
+    {
+        // The exact M1-new regression, pinned directly so a fix cannot silently regress.
+        var body = FunctionBody(ReadAgentFile("agent", "03-AgentSnapshot.js"), "getToastTexts");
+        Assert.NotNull(body);
+        Assert.Matches(@"return\s*JSON\.stringify\(", body!);
+    }
+
+    [Fact]
     public void VoiceStartResult_StillCarriesTheStartedFlagThePanelParses()
     {
         var voice = ReadAgentFile("agent", "10-AgentVoice.js");

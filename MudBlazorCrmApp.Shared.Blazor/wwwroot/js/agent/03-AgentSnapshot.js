@@ -24,6 +24,10 @@
     }
 
     // ── detectDeleteBlocker ────────────────────────────────────────────────
+    // Scans only page-resident blockers (alerts/dialogs/validation), NOT toasts: a transient
+    // toast names no target here, and feeding it into blocksDelete refused later deletes of
+    // OTHER records (review M2, 2026-11-30). Post-delete toasts are handled agent-side in
+    // UiToolHandlers, where the targetName is known and the blocker is stored per target.
     function detectDeleteBlocker(root) {
         const candidates = Array.from(root.querySelectorAll('.mud-alert, .mud-dialog-content, .mud-error-text'))
             .filter(A.isVisible)
@@ -182,7 +186,7 @@
                 id,
                 text,
                 kind: btn.tagName === 'A' ? 'link' : 'button',
-                risk: A.classifyRisk(text),
+                risk: A.classifyRisk(text, btn.tagName === 'A' ? 'link' : 'button'),
                 disabled: btn.disabled || btn.classList.contains('mud-disabled')
             });
         });
@@ -220,6 +224,19 @@
             toasts,
             navRoutes: getNavRouteList()
         });
+    }
+
+    // ── getToastTexts ──────────────────────────────────────────────────────
+    // Cheap visible-snackbar probe: UiToolHandlers polls this after a destructive click
+    // instead of waiting a fixed beat, so a slow API response is still seen (review N3).
+    // Must return a JSON STRING: every driver fn reached through InvokeDriverStringAsync is
+    // deserialized as string, so a raw array would throw (review M1-new, 2026-11-30).
+    function getToastTexts() {
+        return JSON.stringify(
+            Array.from(document.querySelectorAll('.mud-snackbar .mud-snackbar-content-message'))
+                .filter(A.isVisible)
+                .map(el => A.cleanText(el.innerText))
+                .filter(Boolean));
     }
 
     // ── captureVisibleText ────────────────────────────────────────────────
@@ -373,6 +390,7 @@
         captureSnapshot,
         captureVisibleText,
         capturePicture,
+        getToastTexts,
         screenFingerprint,
         getNavRouteList,
         getNavRoutes,

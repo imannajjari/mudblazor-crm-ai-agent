@@ -14,10 +14,11 @@ namespace MudBlazorCrmApp.Controllers;
 [ApiController]
 [Authorize]
 [EnableRateLimiting("Fixed")]
-public class CustomerController(ApplicationDbContext _ctx, ILogger<CustomerController> _logger) : ControllerBase
+public class CustomerController(ApplicationDbContext _ctx, ILogger<CustomerController> _logger, DeleteGuard _deleteGuard) : ControllerBase
 {
     private readonly ILogger<CustomerController> logger = _logger;
     private readonly ApplicationDbContext ctx = _ctx;
+    private readonly DeleteGuard deleteGuard = _deleteGuard;
 
     [HttpGet("")]
     [EnableQuery]
@@ -129,12 +130,21 @@ public class CustomerController(ApplicationDbContext _ctx, ILogger<CustomerContr
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DeleteAsync(long key)
     {
         var customer = await ctx.Customer.FindAsync(key);
 
         if (customer != null)
         {
+            // Refuse with a readable error instead of letting SQLite's FK constraint throw a 500:
+            // the UI turns the code into a localized snackbar and the agent reads that message.
+            var dependents = await deleteGuard.CustomerDependentsAsync(key);
+            if (dependents != null)
+            {
+                return Conflict(dependents);
+            }
+
             ctx.Customer.Remove(customer);
             await ctx.SaveChangesAsync();
         }

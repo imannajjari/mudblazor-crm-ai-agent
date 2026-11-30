@@ -436,6 +436,31 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         modelBuilder.Entity<SupportCase>()
             .HasIndex(x => x.Priority);
 
+        // Activity relationships: without SetNull the FKs are created bare (RESTRICT) in
+        // SQLite and deleting a customer/lead with Activity rows throws FK Error 19 (2026-11-30).
+        // Note (review H1): with SetNull the DATABASE never refuses a Customer delete — it
+        // unlinks. DeleteGuard is what refuses it with a 409 (has_dependents) by policy.
+        modelBuilder.Entity<Activity>()
+            .HasOne(x => x.Customer)
+            .WithMany()
+            .HasForeignKey(x => x.CustomerId)
+            .OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<Activity>()
+            .HasOne(x => x.Contact)
+            .WithMany()
+            .HasForeignKey(x => x.ContactId)
+            .OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<Activity>()
+            .HasOne(x => x.Lead)
+            .WithMany()
+            .HasForeignKey(x => x.LeadId)
+            .OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<Activity>()
+            .HasOne(x => x.Opportunity)
+            .WithMany()
+            .HasForeignKey(x => x.OpportunityId)
+            .OnDelete(DeleteBehavior.SetNull);
+
         // Communication relationships
         modelBuilder.Entity<Communication>()
             .HasOne(x => x.Customer)
