@@ -322,9 +322,6 @@
     private bool _enabled;
     private bool _showHistory;
     private bool _isListening;
-    // Mirrors the JS-side generation counter only loosely: C# increments on explicit stop,
-    // JS increments on stopVoiceInput. Equality checks are best-effort staleness guards.
-    private int _voiceGeneration;
     private string _taskInput = string.Empty;
     private string _answerInput = string.Empty;
     private string _greeting = string.Empty;
@@ -348,6 +345,9 @@
     private bool _expanded;
     private bool _isPhone;
     private bool _layoutDefaultPending;
+    private int _driverWaitRenders;
+    // Renders to wait for the driver JS before warning once; renders are frequent, so this is a few seconds.
+    private const int DriverWarnAfterRenders = 20;
     private bool _chatHidden;
     private bool? _dockFromStorage;
     private string _interimPhrase = string.Empty;
@@ -416,29 +416,28 @@
     {
         if (_isListening)
         {
-            _voiceGeneration++; // invalidate current session so late onend callbacks are ignored
-            _isListening = false;
-            try { await JS.InvokeAsync<string>("crmAgentDriver.stopVoiceInput"); }
-            catch (JSException) { /* ignore */ }
+            await StopVoiceCaptureAsync();
             return;
         }
         _dotNetRef ??= DotNetObjectReference.Create(this);
         try
         {
             var res = await JS.InvokeAsync<string>("crmAgentDriver.startVoiceInput", _dotNetRef);
-            if (res.Contains("\"started\":true", StringComparison.Ordinal))
-            {
-                _isListening = true;
-                try
-                {
-                    using var d = System.Text.Json.JsonDocument.Parse(res);
-                    if (d.RootElement.TryGetProperty("gen", out var g) && g.ValueKind == System.Text.Json.JsonValueKind.Number)
-                        _voiceGeneration = g.GetInt32();
-                }
-                catch (System.Text.Json.JsonException) { /* ignore */ }
-            }
+            _isListening = res.Contains("\"started\":true", StringComparison.Ordinal);
+            if (!_isListening) Logger.LogDebug("Voice capture did not start: {Result}", res);
         }
         catch (JSException) { _isListening = false; }
+    }
+
+    // The panel owns the mic UI state: JS reports OnVoiceEnded only when capture truly ended, so a
+    // requested stop must clear the interim draft here — no callback follows it.
+    private async Task StopVoiceCaptureAsync()
+    {
+        if (!_isListening) return;
+        _isListening = false;
+        _interimPhrase = string.Empty;
+        try { await JS.InvokeAsync<string>("crmAgentDriver.stopVoiceInput"); }
+        catch (JSException) { /* the circuit is already tearing down */ }
     }
 
     // Reference useVoiceInput interim flow: the phrase being spoken arrives as it grows
@@ -469,20 +468,19 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
+    // An error is not the end of capture: the driver restarts the recogniser for the recoverable
+    // kinds, so only the draft is cleared here and OnVoiceEnded decides when the mic goes idle.
     [JSInvokable]
     public void OnVoiceError(string error)
     {
+        Logger.LogDebug("Voice recognition error: {Error}", error);
         _interimPhrase = string.Empty;
-        _isListening = false;
         _ = InvokeAsync(StateHasChanged);
     }
 
     [JSInvokable]
-    public void OnVoiceEnded(int gen = 0)
+    public void OnVoiceEnded()
     {
-        // With continuous recognition, onend can fire on silence/error while capture
-        // auto-restarts. Only flip to idle when the generation differs (explicit stop).
-        if (gen == _voiceGeneration) return;
         _interimPhrase = string.Empty;
         _isListening = false;
         _ = InvokeAsync(StateHasChanged);
@@ -535,6 +533,8 @@
             await HydratePanelStateAsync();
         }
         if (!_enabled) return;
+        if (!Agent.IsDrawerOpen && _isListening)
+            await StopVoiceCaptureAsync(); // the app bar can close the drawer without going through ClosePanel
         if (Agent.IsDrawerOpen)
         {
             _dotNetRef ??= DotNetObjectReference.Create(this);
@@ -581,6 +581,14 @@
         _layoutDefaultPending = true;
         try
         {
+            if (!await IsDriverReadyAsync())
+            {
+                // The driver JS is absent (or not parsed yet): keep the save gate closed and retry on a
+                // later render, then say so once — a panel without the driver can only misreport.
+                if (++_driverWaitRenders == DriverWarnAfterRenders)
+                    Logger.LogWarning("crmAgentDriver is not loaded; the assistant cannot drive the page.");
+                return;
+            }
             var raw = await JS.InvokeAsync<string>("crmAgentDriver.loadPanelState", "crm_agent_panel_state");
             if (string.IsNullOrWhiteSpace(raw))
             {
@@ -617,11 +625,25 @@
         }
     }
 
+    private async Task<bool> IsDriverReadyAsync()
+    {
+        try { return await JS.InvokeAsync<bool>("crmAgentDriver.isReady"); }
+        catch (JSException) { return false; }
+    }
+
     private void HandleLogoutCleared()
     {
         _stateSaveCts?.Cancel();
         _stateSaveCts?.Dispose();
         _stateSaveCts = null;
+        if (_isListening)
+        {
+            // Dictation must not outlive the session: its callbacks would refill the draft that was
+            // just cleared for the next user, and that draft would then be persisted.
+            _isListening = false;
+            _interimPhrase = string.Empty;
+            _ = JS.InvokeVoidAsync("crmAgentDriver.stopVoiceInput");
+        }
         _taskInput = string.Empty;
         _answerInput = string.Empty;
         _showHistory = false;
@@ -701,13 +723,7 @@
     {
         var goal = _taskInput.Trim();
         if (string.IsNullOrEmpty(goal)) return;
-        if (_isListening) // the run starts: in-flight dictation must not refill the cleared draft (reference)
-        {
-            _isListening = false;
-            _interimPhrase = string.Empty;
-            try { await JS.InvokeAsync<string>("crmAgentDriver.stopVoiceInput"); }
-            catch (JSException) { /* ignore */ }
-        }
+        if (_isListening) await StopVoiceCaptureAsync(); // in-flight dictation must not refill the cleared draft
         _chatHidden = false; // a new task shows the conversation again (reference)
         _taskInput = string.Empty;
         await Agent.SendTaskAsync(goal);
@@ -723,12 +739,7 @@
 
     private async Task ClosePanel()
     {
-        if (_isListening)
-        {
-            _isListening = false;
-            try { await JS.InvokeAsync<string>("crmAgentDriver.stopVoiceInput"); }
-            catch (JSException) { /* ignore voice stop errors on close */ }
-        }
+        await StopVoiceCaptureAsync();
         Agent.IsDrawerOpen = false;
     }
 
@@ -765,6 +776,7 @@
         if (_isListening)
         {
             _isListening = false;
+            _interimPhrase = string.Empty;
             _ = JS.InvokeVoidAsync("crmAgentDriver.stopVoiceInput");
         }
         _dotNetRef?.Dispose();

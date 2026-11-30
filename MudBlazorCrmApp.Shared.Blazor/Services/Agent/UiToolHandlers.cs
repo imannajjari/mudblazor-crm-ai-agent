@@ -28,7 +28,8 @@ public interface IAgentUiHost
     (string Url, bool InDialog) ReadUrlAndDialog(string snapshotJson);
     (string Text, string Risk) LookupAction(string snapshotJson, string id);
     string LookupFieldLabel(string snapshotJson, string id);
-    bool EvaluateSaveIncomplete(string clickResultJson, string snapshotJson, bool wasInDialog, string risk, string? previousTitle = null, bool previousHadNonEmptyFields = false);
+    bool EvaluateSaveIncomplete(string clickResultJson, string snapshotJson, bool wasInDialog, string risk,
+        string? previousTitle, bool previousHadNonEmptyField);
     string Translate(string key);
     string LookupTerm(string term);
     JsonNode? TryParseNode(string json);
@@ -106,6 +107,7 @@ public sealed class GoToPageHandler : IUiToolHandler
         ctx.Host.NavigateTo(route);
         ctx.Safety.SelectedRecordHint = null;
         ctx.Safety.ClearJustSavedNewRecord();
+        ctx.Safety.ClearAddDialogOpen();
         await ctx.Host.InvokeDriverVoidAsync("waitForSettle", ct, 1500);
         var snap = await ctx.Host.CaptureSnapshotAsync(ct);
         return new(JsonSerializer.Serialize(new { ok = true, navigatedTo = route, snapshot = ctx.Host.TryParseNode(snap) }), false, null, snap);
@@ -244,23 +246,20 @@ public sealed class ClickActionHandler : IUiToolHandler
         var targetName = UiToolArgs.GetString(args, "targetName");
         var (route, wasInDialog) = ctx.Host.ReadUrlAndDialog(ctx.CurrentSnapshotJson);
         var (actionText, risk) = ctx.Host.LookupAction(ctx.CurrentSnapshotJson, id);
+        var prevForm = AgentSnapshotProbe.ReadForm(ctx.CurrentSnapshotJson);
+        // A dialog dismissed with Esc/cancel never produced a closing click, so an add dialog that is
+        // no longer on screen must not stay latched and arm the guard for an unrelated later save.
+        if (!wasInDialog && ctx.Safety.AddDialogOpen)
+            ctx.Safety.ClearAddDialogOpen();
+        var addDialogWasOpen = ctx.Safety.AddDialogOpen;
 
         var replacedDeleteErr = ctx.Safety.CheckReplacedDelete(risk);
         if (replacedDeleteErr != null)
             return new(JsonSerializer.Serialize(new { ok = false, blocked = true, reason = replacedDeleteErr }), false, null, ctx.CurrentSnapshotJson);
 
-        // Only treat the duplicate-add guard as applicable to add/save-like actions; other
-        // clicks (confirm dialogs, navigation, verification) must not be blocked, and they
-        // also clear the just-saved flag since the task has moved on.
-        // Tighten "new" to a word/phrase boundary so labels like "Renew" don't trip the guard.
-        var hasNewWord = System.Text.RegularExpressions.Regex.IsMatch(
-            actionText ?? string.Empty, @"(?<![A-Za-z])new(?![A-Za-z])", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        var isAddLike = !string.IsNullOrWhiteSpace(actionText) && (
-            actionText.Contains("add", StringComparison.OrdinalIgnoreCase) ||
-            hasNewWord ||
-            actionText.Contains("\u062c\u062f\u06cc\u062f") ||   // جدید
-            actionText.Contains("\u0627\u0641\u0632\u0648\u062f\u0646") || // افزودن
-            actionText.Contains("\u0630\u062e\u06cc\u0631\u0647")); // ذخیره
+        // Only add-like labels can trip the duplicate-record guard; every other click means the task
+        // moved on, so it clears the flag instead of blocking (see AgentSafetyState.CheckRepeatAdd).
+        var isAddLike = AgentSafetyState.IsAddLikeLabel(actionText);
         var repeatAddErr = isAddLike ? ctx.Safety.CheckRepeatAdd() : null;
         if (repeatAddErr != null)
             return new(JsonSerializer.Serialize(new { ok = false, blocked = true, reason = repeatAddErr }), false, null, ctx.CurrentSnapshotJson);
@@ -304,37 +303,22 @@ public sealed class ClickActionHandler : IUiToolHandler
             return new(JsonSerializer.Serialize(new { ok = false, blocked = true, deleteRefused = risk == "destructive", reason = blockReason }), false, null, ctx.CurrentSnapshotJson);
         }
 
-        string? prevDialogTitle = null;
-        bool prevHadNonEmptyFields = false;
-        try
-        {
-            using var prevDoc = System.Text.Json.JsonDocument.Parse(ctx.CurrentSnapshotJson);
-            if (prevDoc.RootElement.TryGetProperty("title", out var pt) && pt.ValueKind == System.Text.Json.JsonValueKind.String)
-                prevDialogTitle = pt.GetString();
-            if (prevDoc.RootElement.TryGetProperty("fields", out var pf) && pf.ValueKind == System.Text.Json.JsonValueKind.Array)
-            {
-                prevHadNonEmptyFields = pf.EnumerateArray().Any(f =>
-                {
-                    var val = f.TryGetProperty("value", out var vEl) && vEl.ValueKind == System.Text.Json.JsonValueKind.String
-                        ? vEl.GetString() : null;
-                    return !string.IsNullOrWhiteSpace(val);
-                });
-            }
-        }
-        catch (System.Text.Json.JsonException) { /* ignore */ }
-
         var res = await ctx.Host.InvokeDriverStringAsync("clickAction", ct, id);
         var targetNote = string.IsNullOrWhiteSpace(targetName) ? "" : $" ({targetName})";
         ctx.Ledger.Add($"کلیک دکمه|{actionText}{targetNote} [{risk}]");
         var snap = await ctx.Host.CaptureSnapshotAsync(ct);
-        var saveDidNotComplete = ctx.Host.EvaluateSaveIncomplete(res, snap, wasInDialog, risk, prevDialogTitle, prevHadNonEmptyFields);
+        var saveDidNotComplete = ctx.Host.EvaluateSaveIncomplete(res, snap, wasInDialog, risk,
+            prevForm?.Title, prevForm?.HasNonEmptyField == true);
         var (_, nowInDialog) = ctx.Host.ReadUrlAndDialog(snap);
+        if (isAddLike && !wasInDialog && nowInDialog)
+            ctx.Safety.MarkAddDialogOpen();
         if (wasInDialog && !nowInDialog)
         {
             ctx.Safety.SelectedRecordHint = null;
-            // Dialog closed after save: marks that we just added a record so the model does not
-            // re-click the add button on the list page thinking it never saved.
-            if (risk is "save" && !saveDidNotComplete)
+            ctx.Safety.ClearAddDialogOpen();
+            // Arms the duplicate-record guard only for an add dialog that closed on a real save, so a
+            // closed edit or cancelled dialog never blocks the next legitimate add click.
+            if (risk == "save" && !saveDidNotComplete && addDialogWasOpen)
                 ctx.Safety.MarkJustSavedNewRecord();
         }
         if ((risk is "save" or "destructive" && !saveDidNotComplete) || (wasInDialog && !nowInDialog))
