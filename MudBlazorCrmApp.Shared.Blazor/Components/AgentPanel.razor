@@ -560,6 +560,7 @@
 
     private async void HandleAuthStateChanged(Task<AuthenticationState> stateTask)
     {
+        var wasAuthed = _authed;
         try { _authed = (await stateTask).User.Identity?.IsAuthenticated ?? false; }
         catch (Exception ex) { _authed = false; Logger.LogDebug(ex, "AgentPanel received a faulted authentication state"); }
         // The status probe can 401 while anonymous: re-probe once the user signs in.
@@ -568,6 +569,13 @@
         _enabled = _authed && _serverEnabled;
         if (!_enabled)
         {
+            // Session expiry or sign-out from another tab never visits Logout.razor, so a running task,
+            // the transcript and the attachments of the previous user are dropped here as well.
+            if (wasAuthed && !_authed)
+            {
+                try { await Agent.ClearOnLogoutAsync(); }
+                catch (Exception ex) { Logger.LogDebug(ex, "AgentPanel could not clear the agent state after the session ended"); }
+            }
             // Logout must also drop the docked-rail body classes, or the login page keeps a
             // blank left gutter from the still-pinned (but now hidden) panel.
             try { await JS.InvokeVoidAsync("crmAgentDriver.applyDockMode", false); }

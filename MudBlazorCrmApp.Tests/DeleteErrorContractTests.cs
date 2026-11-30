@@ -82,13 +82,18 @@ public class DeleteErrorContractTests
             }
     }
 
+    // Enumerated by reflection: a new ApiErrorCodes constant without a case in DescribeApiError fails here.
+    public static IEnumerable<object[]> AllApiErrorCodes() =>
+        typeof(ApiErrorCodes)
+            .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            .Where(f => f.IsLiteral && f.FieldType == typeof(string))
+            .Select(f => new object[] { (string)f.GetRawConstantValue()! });
+
     [Theory]
-    [InlineData(ApiErrorCodes.HasDependents, "{\"code\":\"has_dependents\",\"count\":10}")]
-    [InlineData(ApiErrorCodes.FkConstraint, "{\"code\":\"fk_constraint\"}")]
-    [InlineData(ApiErrorCodes.FkInvalidReference, "{\"code\":\"fk_invalid_reference\"}")]
-    [InlineData(ApiErrorCodes.ConcurrencyConflict, "{\"code\":\"concurrency_conflict\"}")]
-    public void DescribeApiError_MapsEverySharedCodeToACaption(string code, string body)
+    [MemberData(nameof(AllApiErrorCodes))]
+    public void DescribeApiError_MapsEverySharedCodeToACaption(string code)
     {
+        var body = "{\"code\":\"" + code + "\",\"count\":10}";
         var text = new AppText();
         text.SetLanguage("en");
         var described = AppService.DescribeApiError(body, text);
@@ -111,6 +116,19 @@ public class DeleteErrorContractTests
         Assert.Equal("Something specific", AppService.DescribeApiError("{\"message\":\"Something specific\"}", text));
     }
 
+    [Theory]
+    [InlineData("SQLite Error 19: 'FOREIGN KEY constraint failed'.")]
+    [InlineData("System.InvalidOperationException: boom\n   at Foo.Bar() in C:\\src\\Foo.cs:line 12")]
+    [InlineData("{\"detail\":\"Microsoft.EntityFrameworkCore.DbUpdateException: An error occurred\"}")]
+    [InlineData("{\"title\":\"x\",\"detail\":\"line1\\n   at Microsoft.AspNetCore.Mvc.Foo()\"}")]
+    public void DescribeApiError_HidesExceptionDumpsFromTheSnackbarAndTheAgent(string body)
+    {
+        var text = new AppText();
+        text.SetLanguage("en");
+        Assert.Equal(text["UI_SERVER_ERROR"], AppService.DescribeApiError(body, text));
+        Assert.Equal(text["UI_SERVER_ERROR"], AppService.DescribeApiError(new string('x', 400), text));
+    }
+
     [Fact]
     public void DeleteBlockerFor_MatchesTheSameRecordOnly()
     {
@@ -124,6 +142,7 @@ public class DeleteErrorContractTests
         Assert.NotNull(safety.DeleteBlockerFor("Acme Corp Ltd"));      // remembered name as leading tokens
         Assert.Null(safety.DeleteBlockerFor("Globex"));                // different record
         Assert.Null(safety.DeleteBlockerFor("Corp"));                  // trailing word is not the record
+        Assert.Null(safety.DeleteBlockerFor("Acme"));                  // a shorter name is a different record
         Assert.Null(safety.DeleteBlockerFor(null));
 
         // AgentSafetyState.Reset() (called by the dispatcher's per-task ResetSafety) clears it

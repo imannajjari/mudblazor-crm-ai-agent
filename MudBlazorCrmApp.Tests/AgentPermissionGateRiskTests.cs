@@ -78,6 +78,34 @@ public class AgentPermissionGateRiskTests
         Assert.Equal(1, (await RunAsync(AgentMode.SemiAuto, risk)).Prompts);
     }
 
+    // The full contract between 02-AgentRisk.js (which emits these values) and the gate: every risk the
+    // classifier can emit, in every mode. A new risk value must be added here and in the JS test.
+    [Theory]
+    [InlineData("outbound", AgentMode.Manual, 1)]
+    [InlineData("outbound", AgentMode.SemiAuto, 1)]
+    [InlineData("outbound", AgentMode.Auto, 1)]
+    [InlineData("ask", AgentMode.Manual, 1)]
+    [InlineData("ask", AgentMode.SemiAuto, 1)]
+    [InlineData("ask", AgentMode.Auto, 1)]
+    [InlineData("confirm", AgentMode.Manual, 1)]
+    [InlineData("confirm", AgentMode.SemiAuto, 1)]
+    [InlineData("confirm", AgentMode.Auto, 1)]
+    [InlineData("save", AgentMode.Manual, 1)]
+    [InlineData("save", AgentMode.SemiAuto, 1)]
+    [InlineData("save", AgentMode.Auto, 0)]
+    [InlineData("write", AgentMode.Manual, 1)]
+    [InlineData("write", AgentMode.SemiAuto, 1)]
+    [InlineData("write", AgentMode.Auto, 0)]
+    [InlineData("read", AgentMode.Manual, 0)]
+    [InlineData("read", AgentMode.SemiAuto, 0)]
+    [InlineData("read", AgentMode.Auto, 0)]
+    public async Task EveryClassifierRisk_HasTheExpectedPromptInEveryMode(string risk, AgentMode mode, int expectedPrompts)
+    {
+        var (allowed, prompts) = await RunAsync(mode, risk);
+        Assert.True(allowed);
+        Assert.Equal(expectedPrompts, prompts);
+    }
+
     [Theory]
     [InlineData(AgentMode.Manual)]
     [InlineData(AgentMode.Auto)]

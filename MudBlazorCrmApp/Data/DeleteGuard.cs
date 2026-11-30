@@ -26,8 +26,10 @@ public sealed class DeleteGuard(ApplicationDbContext ctx)
     public async Task<object?> CustomerDependentsAsync(long key)
     {
         // Seven local COUNT round-trips on SQLite are negligible here; keeping them separate
-        // keeps each category debuggable. The guard->DELETE pair is not atomic, but any race
-        // FK violation that slips through is caught by ApiExceptionFilter (same 409 shape).
+        // keeps each category debuggable. The guard->DELETE pair is not atomic: a dependent created
+        // between the two is not blocked (a soft delete leaves it pointing at a hidden Customer and
+        // every principal FK is SET NULL, so no constraint fires). ApiExceptionFilter only translates
+        // constraint failures that do occur (e.g. a hard delete of another entity).
         var counts = new Dictionary<string, int>
         {
             ["activities"] = await ctx.Activity.CountAsync(x => x.CustomerId == key),

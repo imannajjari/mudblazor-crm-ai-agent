@@ -279,12 +279,17 @@ public sealed class ClickActionHandler : IUiToolHandler
         if (wrongRecordErr != null)
             return new(JsonSerializer.Serialize(new { ok = false, blocked = true, reason = wrongRecordErr }), false, null, ctx.CurrentSnapshotJson);
 
-        if (risk == "save")
+        if (risk is "save" or "outbound")
         {
             var fileSaveErr = ctx.Safety.CheckFileSaveConfirmationNeeded(risk);
             if (fileSaveErr != null)
                 return new(JsonSerializer.Serialize(new { ok = false, blocked = true, needsConfirmation = true, reason = fileSaveErr }), false, null, ctx.CurrentSnapshotJson);
+        }
 
+        // Only a real save is blocked by an empty required field: an outbound click (Download, Pay, ...)
+        // on a page that happens to contain an unrelated empty required filter must not be refused.
+        if (risk == "save")
+        {
             var missingReq = AgentSafetyState.FindEmptyRequiredField(ctx.CurrentSnapshotJson);
             if (missingReq != null)
                 return new(JsonSerializer.Serialize(new { ok = false, blocked = true, reason = $"Required field '{missingReq}' is empty. Fill it or ask the user before saving." }), false, null, ctx.CurrentSnapshotJson);
@@ -313,19 +318,24 @@ public sealed class ClickActionHandler : IUiToolHandler
             return new(JsonSerializer.Serialize(new { ok = false, blocked = true, deleteRefused = risk == "destructive", reason = blockReason }), false, null, ctx.CurrentSnapshotJson);
         }
 
+        // Taken BEFORE the click: a toast that renders while the click settles is then recognised as
+        // this click's own (fast wait), and a toast that was already visible can never be blamed on it.
+        var toastBaseline = risk == "destructive"
+            ? await ReadToastTextsAsync(ctx, ct, true) ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            : null;
         var res = await ctx.Host.InvokeDriverStringAsync("clickAction", ct, id);
         var targetNote = string.IsNullOrWhiteSpace(targetName) ? "" : $" ({targetName})";
         ctx.Ledger.Add($"کلیک دکمه|{actionText}{targetNote} [{risk}]");
         // A destructive click fires an async API call; its toast (success or "قابل حذف نیست")
         // renders after the fetch settles. Wait for it to appear instead of sleeping blindly.
         if (risk == "destructive")
-            await WaitForToastAsync(ctx, ct);
+            await WaitForToastAsync(ctx, toastBaseline!, ct);
         var snap = await ctx.Host.CaptureSnapshotAsync(ct);
         if (risk == "destructive")
         {
             // Remember the failure per target so a retry of THIS record is refused with the real
             // reason, while a later delete of a different record is not contaminated by this toast.
-            var blockerText = ExtractBlockerText(snap);
+            var blockerText = ExtractBlockerText(snap, toastBaseline!);
             if (blockerText != null)
                 ctx.Safety.RememberDeleteBlocker(targetName, blockerText);
         }
@@ -356,9 +366,8 @@ public sealed class ClickActionHandler : IUiToolHandler
     /// for seconds, so any visible toast from an earlier step would end the wait before this delete's
     /// own toast rendered, and the blocker would never be remembered. Only a NEW text releases the wait.
     /// </summary>
-    private static async Task WaitForToastAsync(UiToolContext ctx, CancellationToken ct)
+    private static async Task WaitForToastAsync(UiToolContext ctx, HashSet<string> baseline, CancellationToken ct)
     {
-        var baseline = await ReadToastTextsAsync(ctx, ct, true) ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var deadline = Environment.TickCount64 + DestructiveToastWaitMs;
         while (true)
         {
@@ -404,7 +413,7 @@ public sealed class ClickActionHandler : IUiToolHandler
     }
 
     /// <summary>First blocker phrase in the snapshot's inUseSummary or toasts (post-delete failure).</summary>
-    private static string? ExtractBlockerText(string snapshotJson)
+    private static string? ExtractBlockerText(string snapshotJson, IReadOnlySet<string> staleToasts)
     {
         try
         {
@@ -415,7 +424,8 @@ public sealed class ClickActionHandler : IUiToolHandler
                 return sum.GetString();
             if (root.TryGetProperty("toasts", out var toasts) && toasts.ValueKind == JsonValueKind.Array)
                 foreach (var t in toasts.EnumerateArray())
-                    if (t.ValueKind == JsonValueKind.String && AgentSafetyState.IsDeleteBlockerText(t.GetString()))
+                    if (t.ValueKind == JsonValueKind.String && AgentSafetyState.IsDeleteBlockerText(t.GetString())
+                        && !staleToasts.Contains(t.GetString()!))
                         return t.GetString();
         }
         catch (JsonException) { /* invalid snapshot: no blocker claim */ }

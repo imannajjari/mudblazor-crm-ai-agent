@@ -51,6 +51,49 @@ public class AgentDeleteToastWaitTests
     }
 
     [Fact]
+    public async Task StaleBlockerToast_IsNotRememberedAgainstALaterSuccessfulDelete()
+    {
+        // Delete A was blocked and its toast still lingers. Delete B then succeeds: the snapshot still
+        // shows A's blocker, which must not be stored under B's name (it would refuse a re-created B).
+        var safety = new AgentSafetyState();
+        safety.MarkRead();
+        var host = new ScriptedHost
+        {
+            Label = "حذف",
+            Risk = "destructive",
+            ToastScript =
+            [
+                JsonSerializer.Serialize(new[] { Blocker }),              // baseline: A's lingering toast
+                JsonSerializer.Serialize(new[] { Blocker, "حذف شد" }),    // B's own success toast
+            ],
+            NextSnapshot = SnapshotWithToasts(Blocker, "حذف شد"),
+        };
+
+        await new ClickActionHandler().ExecuteAsync(
+            Parse("""{"id":"btn_del","targetName":"Globex Corp"}"""), Ctx(safety, host), default);
+
+        Assert.Null(safety.DeleteBlockerFor("Globex Corp"));
+    }
+
+    [Theory]
+    [InlineData("save", true)]
+    [InlineData("outbound", false)]
+    public async Task EmptyRequiredField_BlocksASaveButNotAnUnrelatedOutboundClick(string risk, bool expectedBlocked)
+    {
+        const string snapshot = """{"url":"/Report","inDialog":false,"title":"Report","fields":[{"id":"f1","label":"From","required":true,"value":""}]}""";
+        var safety = new AgentSafetyState();
+        var host = new ScriptedHost { Label = "Download", Risk = risk, NextSnapshot = snapshot };
+        var ctx = new UiToolContext(snapshot, AgentMode.Auto, [], safety,
+            (_, _, _) => Task.FromResult(PermissionDecision.AllowOnce),
+            (_, _, _) => Task.FromResult("ok"),
+            (_, _, _, _, _) => Task.CompletedTask, host);
+
+        var result = await new ClickActionHandler().ExecuteAsync(Parse("""{"id":"btn_x"}"""), ctx, default);
+
+        Assert.Equal(expectedBlocked, result.ResultJson.Contains("Required field", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task DeadDriverProbe_StopsWaitingAndIsLoggedNotSwallowed()
     {
         var safety = new AgentSafetyState();

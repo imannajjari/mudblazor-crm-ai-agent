@@ -245,7 +245,7 @@ public sealed class AgentUiToolDispatcher(
                     if (a.TryGetProperty("id", out var idEl) && idEl.ValueKind == JsonValueKind.String && idEl.GetString() == id)
                     {
                         var txt = a.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() ?? id : id;
-                        var risk = a.TryGetProperty("risk", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() ?? "save" : "save";
+                        var risk = a.TryGetProperty("risk", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() ?? "ask" : "ask";
                         return (txt, risk);
                     }
                 }

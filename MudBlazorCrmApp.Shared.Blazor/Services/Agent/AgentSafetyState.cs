@@ -59,7 +59,9 @@ public sealed partial class AgentSafetyState
     /// <summary>
     /// The remembered delete-block reason, but only for the SAME record. Matching is one-directional
     /// prefix, not Contains (review N2): a fuzzy hit sets DeleteRefused and CheckReplacedDelete then
-    /// locks every remaining write in the task, so "Acme" must not capture "Acme Corp".
+    /// locks every remaining write in the task. The requested name may extend the remembered one
+    /// ("Acme Corp" also covers "Acme Corp Ltd"), never the other way round: a remembered
+    /// "Acme Corp" must not capture a request for the different record "Acme".
     /// </summary>
     public string? DeleteBlockerFor(string? targetName)
     {
@@ -67,8 +69,7 @@ public sealed partial class AgentSafetyState
             return null;
         var t = targetName.Trim();
         var same = t.Equals(_deleteBlockedTarget, StringComparison.OrdinalIgnoreCase)
-            || t.StartsWith(_deleteBlockedTarget + " ", StringComparison.OrdinalIgnoreCase)
-            || _deleteBlockedTarget.StartsWith(t + " ", StringComparison.OrdinalIgnoreCase);
+            || t.StartsWith(_deleteBlockedTarget + " ", StringComparison.OrdinalIgnoreCase);
         return same ? _deleteBlockerReason : null;
     }
     private string _userEvidence = string.Empty;
@@ -151,12 +152,12 @@ public sealed partial class AgentSafetyState
     }
 
     public string? CheckReplacedDelete(string risk) =>
-        DeleteRefused && risk is "save" or "write"
+        DeleteRefused && risk is "save" or "write" or "outbound"
             ? "Cannot perform write or replacement actions after a delete action was refused in this task."
             : null;
 
     public string? CheckFileSaveConfirmationNeeded(string risk) =>
-        HasAttachmentsInTask && HasUnsavedChanges && risk == "save" && !HasAskedFileSaveConfirm
+        HasAttachmentsInTask && HasUnsavedChanges && risk is "save" or "outbound" && !HasAskedFileSaveConfirm
             ? "You filled data during a task with attached files. Ask the user via ask_user to confirm before saving."
             : null;
 

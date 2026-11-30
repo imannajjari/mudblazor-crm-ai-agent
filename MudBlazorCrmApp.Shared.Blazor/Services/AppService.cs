@@ -76,7 +76,8 @@ public class AppService(
                 if (root.TryGetProperty(prop, out var mEl) && mEl.ValueKind == JsonValueKind.String
                     && !string.IsNullOrWhiteSpace(mEl.GetString()))
                 {
-                    return mEl.GetString()!;
+                    var message = mEl.GetString()!.Trim();
+                    return LooksLikeServerInternals(message) ? text["UI_SERVER_ERROR"] : message;
                 }
             }
         }
@@ -85,8 +86,24 @@ public class AppService(
             // not JSON: fall through to the raw body
         }
 
-        return body.Trim();
+        var raw = body.Trim();
+        return LooksLikeServerInternals(raw) ? text["UI_SERVER_ERROR"] : raw;
     }
+
+    /// <summary>
+    /// A developer exception page or an unhandled-exception dump (stack frames, provider error text,
+    /// very long bodies) must never reach the snackbar or the agent's page snapshot.
+    /// </summary>
+    private static bool LooksLikeServerInternals(string message) =>
+        message.Length > 300
+        || message.Contains("\n   at ", StringComparison.Ordinal)
+        || message.Contains(" at Microsoft.", StringComparison.Ordinal)
+        || message.Contains(" at System.", StringComparison.Ordinal)
+        || message.Contains("Exception:", StringComparison.OrdinalIgnoreCase)
+        || message.Contains("SQLite Error", StringComparison.OrdinalIgnoreCase)
+        || message.Contains("SqlException", StringComparison.OrdinalIgnoreCase)
+        || message.Contains("DbUpdateException", StringComparison.OrdinalIgnoreCase)
+        || message.Contains("Stack trace", StringComparison.OrdinalIgnoreCase);
 
     public class ODataResult<T>
     {
