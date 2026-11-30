@@ -94,6 +94,7 @@ public class DeleteErrorContractTests
         var described = AppService.DescribeApiError(body, text);
         // Every ApiErrorCodes entry must have a live case in the switch: the fallback would just
         // echo the JSON body back to the snackbar.
+        Assert.DoesNotContain(code, described, StringComparison.Ordinal);
         Assert.DoesNotContain("{", described, StringComparison.Ordinal);
         Assert.NotEqual(body, described);
         Assert.False(string.IsNullOrWhiteSpace(described));

@@ -133,6 +133,8 @@ public sealed class AgentUiToolDispatcher(
     public string Translate(string key) => appText[key];
     public string LookupTerm(string term) => appText.LookupTerm(term);
 
+    public void LogUiDebug(string message, Exception? exception = null) => logger.LogDebug(exception, message);
+
     public async Task<AttachmentDownloadDto?> GetAttachmentAsync(string id, CancellationToken ct)
     {
         using var req = new HttpRequestMessage(HttpMethod.Get, AttachmentEndpoint + Uri.EscapeDataString(id));

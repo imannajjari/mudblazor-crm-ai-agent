@@ -229,11 +229,14 @@
     // ── getToastTexts ──────────────────────────────────────────────────────
     // Cheap visible-snackbar probe: UiToolHandlers polls this after a destructive click
     // instead of waiting a fixed beat, so a slow API response is still seen (review N3).
+    // Must return a JSON STRING: every driver fn reached through InvokeDriverStringAsync is
+    // deserialized as string, so a raw array would throw (review M1-new, 2026-11-30).
     function getToastTexts() {
-        return Array.from(document.querySelectorAll('.mud-snackbar .mud-snackbar-content-message'))
-            .filter(A.isVisible)
-            .map(el => A.cleanText(el.innerText))
-            .filter(Boolean);
+        return JSON.stringify(
+            Array.from(document.querySelectorAll('.mud-snackbar .mud-snackbar-content-message'))
+                .filter(A.isVisible)
+                .map(el => A.cleanText(el.innerText))
+                .filter(Boolean));
     }
 
     // ── captureVisibleText ────────────────────────────────────────────────

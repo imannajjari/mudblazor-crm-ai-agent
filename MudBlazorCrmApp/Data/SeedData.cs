@@ -20,7 +20,10 @@ namespace MudBlazorCrmApp.Data;
 /// </summary>
 public static class SeedData
 {
-    private static readonly Serilog.ILogger Logger = Log.Logger;
+    // Resolved at CALL time, not at type-init: a static field would snapshot whichever logger
+    // existed when SeedData was first touched, so a reordering in Program.cs would silently
+    // redirect every seeding log to the pre-Serilog logger (review L-new-1, 2026-11-30).
+    private static Serilog.ILogger SeedLog => Serilog.Log.Logger;
 
     public static async Task RunAsync(
         ApplicationDbContext ctx,
@@ -36,7 +39,16 @@ public static class SeedData
         }
 
         var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
-        await roleManager.CreateAsync(new() { Name = "Administrator" });
+        var role = await roleManager.CreateAsync(new() { Name = "Administrator" });
+        if (!role.Succeeded)
+        {
+            // A failed role create used to surface as the confusing "FOREIGN KEY constraint failed"
+            // from the later AddToRoleAsync (null user id), see the iman seed comment below
+            // (review L-new-3). Stop here and say what is actually wrong.
+            SeedLog.Fatal("Could not create the Administrator role on a fresh database: {Errors}",
+                string.Join("; ", role.Errors.Select(e => e.Description)));
+            return;
+        }
 
         if (!isDevelopment)
         {
@@ -62,7 +74,10 @@ public static class SeedData
 
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
         {
-            Logger.Fatal(
+            // Deliberately continues instead of aborting startup (review I-new-1): the app is still
+            // usable for self-registered non-admin users, and a crash would bury this instruction
+            // under a stack trace. Do not "fix" this into a hard fail without deciding that trade-off.
+            SeedLog.Fatal(
                 "Fresh database outside Development: Seed:AdminEmail/Seed:AdminPassword are not configured. " +
                 "No administrator was created and Administrator-only endpoints will be unreachable — " +
                 "set the Seed:* settings and restart, or create the user and role directly in the database.");
@@ -83,11 +98,11 @@ public static class SeedData
         if (created.Succeeded)
         {
             await userManager.AddToRoleAsync(user, "Administrator");
-            Logger.Information("Bootstrap administrator {Email} created from Seed:* configuration", email);
+            SeedLog.Information("Bootstrap administrator {Email} created from Seed:* configuration", email);
         }
         else
         {
-            Logger.Fatal("Bootstrap administrator {Email} not created: {Errors}",
+            SeedLog.Fatal("Bootstrap administrator {Email} not created: {Errors}",
                 email, string.Join("; ", created.Errors.Select(e => e.Description)));
         }
     }
@@ -114,7 +129,7 @@ public static class SeedData
         if (adminCreate.Succeeded)
             await userManager.AddToRoleAsync(adminUser, "Administrator");
         else
-            Logger.Warning("Seed admin user not created: {Errors}", string.Join("; ", adminCreate.Errors.Select(e => e.Description)));
+            SeedLog.Warning("Seed admin user not created: {Errors}", string.Join("; ", adminCreate.Errors.Select(e => e.Description)));
 
         var normalUser = new ApplicationUser
         {
@@ -148,7 +163,7 @@ public static class SeedData
         if (imanCreate.Succeeded)
             await userManager.AddToRoleAsync(imanUser, "Administrator");
         else
-            Logger.Warning("Seed user iman not created: {Errors}", string.Join("; ", imanCreate.Errors.Select(e => e.Description)));
+            SeedLog.Warning("Seed user iman not created: {Errors}", string.Join("; ", imanCreate.Errors.Select(e => e.Description)));
     }
 
     private static async Task SeedSampleRecordsAsync(ApplicationDbContext ctx, ImageService imageService)
@@ -180,7 +195,7 @@ public static class SeedData
         }
         catch (Exception ex)
         {
-            Logger.Warning(ex, "Failed to seed EmailTemplate");
+            SeedLog.Warning(ex, "Failed to seed EmailTemplate");
         }
     }
 

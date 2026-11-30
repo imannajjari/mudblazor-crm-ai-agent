@@ -251,11 +251,16 @@ body.agent-dock-top .mud-main-content { padding-top: calc(var(--agent-appbar-h, 
    right-side nav drawer, and dialogs are centered. Float mode keeps z 1450. */
 .agent-floating-panel.agent-panel__body.agent-docked { z-index: 1400; }
 
-/* Snackbars must sit above the docked rail (1400) and dialogs (1300) so the delete-block toast
-   is visible next to the 380px left rail, not hidden behind it (review I2). Set through MudBlazor's
-   own variable, not a global element override, so it composes with the rest of the z-scale
-   (review N8). */
-:root { --mud-zindex-snackbar: 1500; }
+/* Snackbars must sit above the docked agent rail (1400) and dialogs (1300) so the delete-block
+   toast is visible next to the 380px left rail, not hidden behind it (review I2).
+   Set on the element, NOT through --mud-zindex-snackbar: MudBlazor.min.css only USES that variable
+   (no definition), and MudThemeProvider defines it at runtime in an inline <style> appended AFTER
+   these <link>s, so a static :root rule in this file loses on source order (review N8-new).
+   An id selector (specificity 1,0,0) also outranks MudBlazor's own
+   `#mud-snackbar-container { z-index: var(--mud-zindex-snackbar) }` because agent-panel.css loads
+   later in index.html. Verified in-browser: getComputedStyle(...).zIndex === 1500 with a live
+   snackbar on screen (2026-11-30). */
+#mud-snackbar-container { z-index: 1500; }
 
 body.agent-dock-left .agent-panel__body.agent-docked {
     top: var(--agent-appbar-h, 64px);

@@ -33,6 +33,8 @@ public interface IAgentUiHost
         string? previousTitle, bool previousHadNonEmptyField);
     string Translate(string key);
     string LookupTerm(string term);
+    /// <summary>Debug channel for the driver-side plumbing; the real host logs it (review L-new-2).</summary>
+    void LogUiDebug(string message, Exception? exception = null) { }
     JsonNode? TryParseNode(string json);
     bool IsVisionEnabled => true;
     Task ClearPanelStateAsync(CancellationToken ct = default) => Task.CompletedTask;
@@ -350,25 +352,54 @@ public sealed class ClickActionHandler : IUiToolHandler
     }
 
     /// <summary>
-    /// Polls crmAgentDriver.getToastTexts until any snackbar is visible or the budget runs out.
-    /// Cheap per poll (no snapshot), and returns early on the common fast-response path.
+    /// Waits for a toast that THIS click produced. Baseline matters (review M2-new): snackbars linger
+    /// for seconds, so any visible toast from an earlier step would end the wait before this delete's
+    /// own toast rendered, and the blocker would never be remembered. Only a NEW text releases the wait.
     /// </summary>
     private static async Task WaitForToastAsync(UiToolContext ctx, CancellationToken ct)
     {
+        var baseline = await ReadToastTextsAsync(ctx, ct, true) ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var deadline = Environment.TickCount64 + DestructiveToastWaitMs;
         while (true)
         {
-            try
-            {
-                var json = await ctx.Host.InvokeDriverStringAsync("getToastTexts", ct);
-                if (!string.IsNullOrWhiteSpace(json) && json != "[]")
-                    return;
-            }
-            catch (JSException) { /* driver torn down mid-click: nothing more to wait for */ }
+            var current = await ReadToastTextsAsync(ctx, ct, false);
+            if (current == null)
+                return; // driver went away mid-click: no toast will ever arrive, stop burning the budget
+            if (current.Except(baseline).Any())
+                return;
             var remaining = deadline - Environment.TickCount64;
             if (remaining <= 0)
                 return;
             await Task.Delay(Math.Min(DestructiveToastPollMs, (int)remaining), ct);
+        }
+    }
+
+    /// <summary>Visible snackbar texts as a set; null when the driver call itself failed.</summary>
+    private static async Task<HashSet<string>?> ReadToastTextsAsync(UiToolContext ctx, CancellationToken ct, bool firstProbe)
+    {
+        try
+        {
+            var json = await ctx.Host.InvokeDriverStringAsync("getToastTexts", ct);
+            var texts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (string.IsNullOrWhiteSpace(json))
+                return texts;
+            // Parse, never string-compare: a formatting change in the JS would break an "[]" check.
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind == JsonValueKind.Array)
+                foreach (var t in doc.RootElement.EnumerateArray())
+                    if (t.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(t.GetString()))
+                        texts.Add(t.GetString()!);
+            return texts;
+        }
+        catch (JsonException ex)
+        {
+            ctx.Host.LogUiDebug("getToastTexts returned a non-JSON payload (driver contract broken?).", ex);
+            return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        }
+        catch (JSException ex)
+        {
+            ctx.Host.LogUiDebug((firstProbe ? "initial " : "") + "getToastTexts probe failed: driver unavailable.", ex);
+            return null;
         }
     }
 
