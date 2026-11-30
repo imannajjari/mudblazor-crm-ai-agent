@@ -226,6 +226,16 @@
         });
     }
 
+    // ── getToastTexts ──────────────────────────────────────────────────────
+    // Cheap visible-snackbar probe: UiToolHandlers polls this after a destructive click
+    // instead of waiting a fixed beat, so a slow API response is still seen (review N3).
+    function getToastTexts() {
+        return Array.from(document.querySelectorAll('.mud-snackbar .mud-snackbar-content-message'))
+            .filter(A.isVisible)
+            .map(el => A.cleanText(el.innerText))
+            .filter(Boolean);
+    }
+
     // ── captureVisibleText ────────────────────────────────────────────────
     function captureVisibleText() {
         const root = A.getActiveRoot();
@@ -377,6 +387,7 @@
         captureSnapshot,
         captureVisibleText,
         capturePicture,
+        getToastTexts,
         screenFingerprint,
         getNavRouteList,
         getNavRoutes,

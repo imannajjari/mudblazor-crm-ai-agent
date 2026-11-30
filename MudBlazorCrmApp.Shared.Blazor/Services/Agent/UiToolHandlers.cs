@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.JSInterop;
 
 namespace MudBlazorCrmApp.Shared.Blazor.Services.Agent;
 
@@ -239,8 +240,11 @@ public sealed class CloseComboHandler : IUiToolHandler
 
 public sealed class ClickActionHandler : IUiToolHandler
 {
-    // Grace for the error snackbar to render after the API fetch settles post destructive click.
-    private const int DestructiveToastSettleMs = 600;
+    // Polling budget for the post-click toast: a fixed 600ms sleep missed slow API responses and
+    // let a refused delete go unremembered, so poll the snackbar and exit as soon as it appears
+    // (review N3, 2026-11-30). Success toasts land just as fast, so the happy path stays quick.
+    private const int DestructiveToastWaitMs = 1500;
+    private const int DestructiveToastPollMs = 150;
 
     public string ToolName => "click_action";
     public async Task<UiToolResult> ExecuteAsync(JsonElement args, UiToolContext ctx, CancellationToken ct)
@@ -310,10 +314,10 @@ public sealed class ClickActionHandler : IUiToolHandler
         var res = await ctx.Host.InvokeDriverStringAsync("clickAction", ct, id);
         var targetNote = string.IsNullOrWhiteSpace(targetName) ? "" : $" ({targetName})";
         ctx.Ledger.Add($"کلیک دکمه|{actionText}{targetNote} [{risk}]");
-        // A destructive click fires an async API call; its error snackbar (e.g. "قابل حذف نیست")
-        // renders a beat after the fetch settles, so give it a moment before snapshotting (2026-11-30).
+        // A destructive click fires an async API call; its toast (success or "قابل حذف نیست")
+        // renders after the fetch settles. Wait for it to appear instead of sleeping blindly.
         if (risk == "destructive")
-            await Task.Delay(DestructiveToastSettleMs, ct);
+            await WaitForToastAsync(ctx, ct);
         var snap = await ctx.Host.CaptureSnapshotAsync(ct);
         if (risk == "destructive")
         {
@@ -343,6 +347,29 @@ public sealed class ClickActionHandler : IUiToolHandler
         if ((risk is "save" or "destructive" && !saveDidNotComplete) || (wasInDialog && !nowInDialog))
             ctx.Safety.MarkSaved();
         return new(JsonSerializer.Serialize(new { result = ctx.Host.TryParseNode(res), saveDidNotComplete, snapshot = ctx.Host.TryParseNode(snap) }), false, null, snap);
+    }
+
+    /// <summary>
+    /// Polls crmAgentDriver.getToastTexts until any snackbar is visible or the budget runs out.
+    /// Cheap per poll (no snapshot), and returns early on the common fast-response path.
+    /// </summary>
+    private static async Task WaitForToastAsync(UiToolContext ctx, CancellationToken ct)
+    {
+        var deadline = Environment.TickCount64 + DestructiveToastWaitMs;
+        while (true)
+        {
+            try
+            {
+                var json = await ctx.Host.InvokeDriverStringAsync("getToastTexts", ct);
+                if (!string.IsNullOrWhiteSpace(json) && json != "[]")
+                    return;
+            }
+            catch (JSException) { /* driver torn down mid-click: nothing more to wait for */ }
+            var remaining = deadline - Environment.TickCount64;
+            if (remaining <= 0)
+                return;
+            await Task.Delay(Math.Min(DestructiveToastPollMs, (int)remaining), ct);
+        }
     }
 
     /// <summary>First blocker phrase in the snapshot's inUseSummary or toasts (post-delete failure).</summary>

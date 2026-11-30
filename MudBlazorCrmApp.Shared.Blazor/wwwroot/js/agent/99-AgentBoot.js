@@ -28,6 +28,7 @@ import './12-AgentState.js';
         captureSnapshot:        A.captureSnapshot,
         captureVisibleText:     A.captureVisibleText,
         capturePicture:         A.capturePicture,
+        getToastTexts:          A.getToastTexts,
         setField:               A.setField,
         openCombo:              A.openCombo,
         pickOption:             A.pickOption,

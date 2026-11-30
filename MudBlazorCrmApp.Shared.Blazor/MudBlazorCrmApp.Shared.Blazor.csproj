@@ -24,6 +24,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The delete-error mapping (AppService.DescribeApiError) and safety-state matching are
+         exercised by the test project without being public API (review N5). -->
+    <InternalsVisibleTo Include="MudBlazorCrmApp.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Remove="libman.json" />
   </ItemGroup>
 

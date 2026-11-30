@@ -28,7 +28,7 @@ public class AppService(
             && response.StatusCode != HttpStatusCode.NotFound)
         {
             var message = await response.Content.ReadAsStringAsync();
-            throw new Exception(DescribeApiError(message));
+            throw new Exception(DescribeApiError(message, text));
         }
 
         response.EnsureSuccessStatusCode();
@@ -40,8 +40,10 @@ public class AppService(
     /// snackbar (and the agent's page snapshot) shows a short, real message. The fa/en texts for
     /// the delete-block codes contain the "قابل حذف نیست"/"cannot be deleted" phrases the agent
     /// delete-blocker pattern matches; DeleteErrorContractTests enforces that coupling.
+    /// internal static for the mapping tests (review N5): every ApiErrorCodes entry must have a
+    /// case here.
     /// </summary>
-    private string DescribeApiError(string body)
+    internal static string DescribeApiError(string body, AppText text)
     {
         // Never paste an HTML error page (dev-server 500) into the snackbar/agent snapshot;
         // check before attempting a JSON parse.

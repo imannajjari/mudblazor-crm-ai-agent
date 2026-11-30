@@ -45,6 +45,8 @@ public sealed partial class AgentSafetyState
 
     // Review M2 (2026-11-30): a failed delete's blocker is remembered PER TARGET. A leftover toast
     // about one record must not refuse a later legitimate delete of a different record.
+    // Lifetime (review N7): per task — ResetSafety() clears it, so if the user unblocks the record
+    // (deletes the dependents) mid-task, the retry happens in the next task, not this one.
     private string? _deleteBlockedTarget;
     private string? _deleteBlockerReason;
 
@@ -54,15 +56,19 @@ public sealed partial class AgentSafetyState
         _deleteBlockerReason = reason;
     }
 
-    /// <summary>The remembered delete-block reason, but only when it names the same record.</summary>
+    /// <summary>
+    /// The remembered delete-block reason, but only for the SAME record. Matching is one-directional
+    /// prefix, not Contains (review N2): a fuzzy hit sets DeleteRefused and CheckReplacedDelete then
+    /// locks every remaining write in the task, so "Acme" must not capture "Acme Corp".
+    /// </summary>
     public string? DeleteBlockerFor(string? targetName)
     {
         if (_deleteBlockerReason == null || _deleteBlockedTarget == null || string.IsNullOrWhiteSpace(targetName))
             return null;
         var t = targetName.Trim();
         var same = t.Equals(_deleteBlockedTarget, StringComparison.OrdinalIgnoreCase)
-            || t.Contains(_deleteBlockedTarget, StringComparison.OrdinalIgnoreCase)
-            || _deleteBlockedTarget.Contains(t, StringComparison.OrdinalIgnoreCase);
+            || t.StartsWith(_deleteBlockedTarget + " ", StringComparison.OrdinalIgnoreCase)
+            || _deleteBlockedTarget.StartsWith(t + " ", StringComparison.OrdinalIgnoreCase);
         return same ? _deleteBlockerReason : null;
     }
     private string _userEvidence = string.Empty;
