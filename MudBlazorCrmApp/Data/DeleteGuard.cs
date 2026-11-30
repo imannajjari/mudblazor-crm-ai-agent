@@ -1,17 +1,33 @@
 using Microsoft.EntityFrameworkCore;
+using MudBlazorCrmApp.Shared;
 
 namespace MudBlazorCrmApp.Data;
 
 /// <summary>
-/// Turns "this row is referenced, the DELETE will hit a FOREIGN KEY constraint" into a
-/// readable 409 payload instead of a 500 stack page (user request 2026-11-30): the Blazor
-/// snackbar shows a localized message and the agent reads it from the page snapshot.
-/// The response body is machine-readable: code + per-entity counts.
+/// Business-level delete guard: counts the records that still reference a principal row and
+/// turns "this DELETE would silently unlink (or hit the FK)" into a readable 409 payload
+/// instead of a 500 stack page (user request 2026-11-30). The Blazor snackbar localizes the
+/// code and the agent reads the message from the page snapshot.
+///
+/// Policy note (review H1, 2026-11-30): every Customer relationship in the schema is
+/// DeleteBehavior.SetNull, so the DATABASE would happily unlink Sales, Support cases, etc.
+/// The guard — not the FK — is what refuses the delete, on purpose: silently orphaning a
+/// customer's sales and support history is unacceptable, and mass-deleting those records is
+/// not offered as an automatic remedy either. The message reports the blockers; the user
+/// decides what to do about them.
+///
+/// Scope (review M3): only Customer is guarded today. Deleting Contact/Lead/Product/... still
+/// succeeds via SET NULL unlinking, and ApiExceptionFilter is the safety net should any FK
+/// constraint ever fire. Extending the guard to the other principals means adding one method
+/// per entity (or a per-entity policy table) — deliberately not done in this PR.
 /// </summary>
-public static class DeleteGuard
+public sealed class DeleteGuard(ApplicationDbContext ctx)
 {
-    public static async Task<object?> CustomerDependentsAsync(ApplicationDbContext ctx, long key)
+    public async Task<object?> CustomerDependentsAsync(long key)
     {
+        // Seven local COUNT round-trips on SQLite are negligible here; keeping them separate
+        // keeps each category debuggable. The guard->DELETE pair is not atomic, but any race
+        // FK violation that slips through is caught by ApiExceptionFilter (same 409 shape).
         var counts = new Dictionary<string, int>
         {
             ["activities"] = await ctx.Activity.CountAsync(x => x.CustomerId == key),
@@ -32,10 +48,11 @@ public static class DeleteGuard
         var summary = string.Join(", ", counts.Where(kv => kv.Value > 0).Select(kv => $"{kv.Value} {kv.Key}"));
         return new
         {
-            code = "has_dependents",
+            code = ApiErrorCodes.HasDependents,
             count = total,
             dependents = counts,
-            message = $"This record has related records ({summary}) and cannot be deleted. Delete the related records first.",
+            // Report the blockers; never advise mass-deleting sales/support cases as the remedy (review H1).
+            message = $"This record has related records ({summary}) and cannot be deleted.",
         };
     }
 }

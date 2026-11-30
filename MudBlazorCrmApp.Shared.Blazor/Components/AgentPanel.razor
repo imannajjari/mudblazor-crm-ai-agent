@@ -549,7 +549,7 @@
         Agent.OnLogoutCleared += HandleLogoutCleared;
         AuthState.AuthenticationStateChanged += HandleAuthStateChanged;
         try { _authed = (await AuthState.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated ?? false; }
-        catch { _authed = false; }
+        catch (Exception ex) { _authed = false; Logger.LogDebug(ex, "AgentPanel could not read the authentication state"); }
         _serverEnabled = await Agent.IsEnabledAsync();
         _enabled = _authed && _serverEnabled;
         if (_enabled)
@@ -561,7 +561,7 @@
     private async void HandleAuthStateChanged(Task<AuthenticationState> stateTask)
     {
         try { _authed = (await stateTask).User.Identity?.IsAuthenticated ?? false; }
-        catch { _authed = false; }
+        catch (Exception ex) { _authed = false; Logger.LogDebug(ex, "AgentPanel received a faulted authentication state"); }
         // The status probe can 401 while anonymous: re-probe once the user signs in.
         if (_authed && !_serverEnabled)
             _serverEnabled = await Agent.IsEnabledAsync();
@@ -570,7 +570,9 @@
         {
             // Logout must also drop the docked-rail body classes, or the login page keeps a
             // blank left gutter from the still-pinned (but now hidden) panel.
-            try { await JS.InvokeVoidAsync("crmAgentDriver.applyDockMode", false); } catch { /* driver not ready */ }
+            try { await JS.InvokeVoidAsync("crmAgentDriver.applyDockMode", false); }
+            catch (JSException) { /* driver not loaded yet: nothing pinned, nothing to un-pin */ }
+            catch (InvalidOperationException) { /* JS interop unavailable during teardown */ }
         }
         if (!_disposed) StateHasChanged();
     }

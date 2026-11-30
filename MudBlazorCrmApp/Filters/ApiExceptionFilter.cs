@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using MudBlazorCrmApp.Shared;
 
 namespace MudBlazorCrmApp.Filters;
 
@@ -21,6 +22,8 @@ public class ApiExceptionFilter(ILogger<ApiExceptionFilter> logger) : IAsyncExce
             return Task.CompletedTask;
         }
 
+        // SqliteErrorCode 19 is the FK violation; the message check is the provider-portable
+        // fallback for when the inner exception has been wrapped by a different provider.
         var isForeignKey = context.Exception is DbUpdateException dbEx
             && (dbEx.InnerException is SqliteException { SqliteErrorCode: 19 }
                 || dbEx.InnerException?.Message.Contains("FOREIGN KEY constraint", StringComparison.Ordinal) == true);
@@ -28,10 +31,15 @@ public class ApiExceptionFilter(ILogger<ApiExceptionFilter> logger) : IAsyncExce
         if (isForeignKey)
         {
             logger.LogWarning(context.Exception, "A foreign key constraint blocked the request to {Path}", context.HttpContext.Request.Path);
+            // Same constraint, two different user-facing meanings (review L3): a blocked DELETE
+            // means "in use"; a blocked INSERT/UPDATE means "points at a missing parent".
+            var isDelete = HttpMethods.IsDelete(context.HttpContext.Request.Method);
             context.Result = new ConflictObjectResult(new
             {
-                code = "fk_constraint",
-                message = "This record is in use by other records and cannot be deleted.",
+                code = isDelete ? ApiErrorCodes.FkConstraint : ApiErrorCodes.FkInvalidReference,
+                message = isDelete
+                    ? "This record is in use and cannot be deleted."
+                    : "The record this entry points to was not found.",
             });
             context.ExceptionHandled = true;
         }
@@ -40,7 +48,7 @@ public class ApiExceptionFilter(ILogger<ApiExceptionFilter> logger) : IAsyncExce
             logger.LogWarning(context.Exception, "A concurrency conflict blocked the request to {Path}", context.HttpContext.Request.Path);
             context.Result = new ConflictObjectResult(new
             {
-                code = "concurrency_conflict",
+                code = ApiErrorCodes.ConcurrencyConflict,
                 message = "The record was changed by someone else. Reload and try again.",
             });
             context.ExceptionHandled = true;

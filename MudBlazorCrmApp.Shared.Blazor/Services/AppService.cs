@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Web;
+using MudBlazorCrmApp.Shared;
 using MudBlazorCrmApp.Shared.Blazor.Authorization;
 using MudBlazorCrmApp.Shared.Blazor.Models;
 using MudBlazorCrmApp.Shared.Models;
@@ -36,11 +37,19 @@ public class AppService(
     /// <summary>
     /// The API returns machine-readable errors ({ code, count, message }) — see DeleteGuard and
     /// ApiExceptionFilter — instead of the 500 HTML page. Map known codes to the UI language so the
-    /// snackbar (and the agent's page snapshot) shows a short, real message. The fa/en texts contain
-    /// the "قابل حذف نیست"/"cannot be deleted" phrases the agent delete-blocker pattern matches.
+    /// snackbar (and the agent's page snapshot) shows a short, real message. The fa/en texts for
+    /// the delete-block codes contain the "قابل حذف نیست"/"cannot be deleted" phrases the agent
+    /// delete-blocker pattern matches; DeleteErrorContractTests enforces that coupling.
     /// </summary>
     private string DescribeApiError(string body)
     {
+        // Never paste an HTML error page (dev-server 500) into the snackbar/agent snapshot;
+        // check before attempting a JSON parse.
+        if (string.IsNullOrWhiteSpace(body) || body.TrimStart().StartsWith('<'))
+        {
+            return text["UI_SERVER_ERROR"];
+        }
+
         try
         {
             using var doc = JsonDocument.Parse(body);
@@ -49,13 +58,15 @@ public class AppService(
             {
                 switch (codeEl.GetString())
                 {
-                    case "has_dependents":
+                    case ApiErrorCodes.HasDependents:
                         var count = root.TryGetProperty("count", out var cEl) && cEl.TryGetInt32(out var n) ? n : 0;
                         return string.Format(text["UI_DELETE_HAS_DEPENDENTS"], count);
-                    case "fk_constraint":
+                    case ApiErrorCodes.FkConstraint:
                         return text["UI_DELETE_FK_BLOCKED"];
-                    case "concurrency_conflict":
-                        return text["UI_SERVER_ERROR"];
+                    case ApiErrorCodes.FkInvalidReference:
+                        return text["UI_FK_INVALID_REFERENCE"];
+                    case ApiErrorCodes.ConcurrencyConflict:
+                        return text["UI_CONFLICT"];
                 }
             }
             foreach (var prop in new[] { "message", "detail", "title" })
@@ -72,11 +83,6 @@ public class AppService(
             // not JSON: fall through to the raw body
         }
 
-        // Never paste an HTML error page into the snackbar/agent snapshot.
-        if (string.IsNullOrWhiteSpace(body) || body.TrimStart().StartsWith('<'))
-        {
-            return text["UI_SERVER_ERROR"];
-        }
         return body.Trim();
     }
 

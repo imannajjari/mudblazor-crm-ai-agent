@@ -26,6 +26,14 @@ public sealed partial class AgentSafetyState
     [GeneratedRegex(@"((?<![a-z])(password|token|secret|code|key|auth)(?![a-z])|رمز|عبور|کارت|شناسه)", RegexOptions.IgnoreCase)]
     private static partial Regex SensitiveLabelPattern();
 
+    // Kept aligned with the JS delete-blocker regex (js/agent/03-AgentSnapshot.js detectDeleteBlocker);
+    // DeleteErrorContractTests enforces the caption coupling on the C# side.
+    [GeneratedRegex(@"(in use|cannot delete|cannot be deleted|referenced by|has related|در حال استفاده|قابل حذف نیست|امکان حذف)", RegexOptions.IgnoreCase)]
+    private static partial Regex DeleteBlockerPattern();
+
+    public static bool IsDeleteBlockerText(string? text) =>
+        !string.IsNullOrWhiteSpace(text) && DeleteBlockerPattern().IsMatch(text);
+
     public bool HasUnsavedChanges { get; private set; }
     public bool DeleteTaskRequested { get; set; }
     public bool HasReadBeforeDelete { get; private set; }
@@ -34,6 +42,29 @@ public sealed partial class AgentSafetyState
     public bool HasAskedFileSaveConfirm { get; private set; }
     public bool AutoAdviceNudged { get; private set; }
     public string? SelectedRecordHint { get; set; }
+
+    // Review M2 (2026-11-30): a failed delete's blocker is remembered PER TARGET. A leftover toast
+    // about one record must not refuse a later legitimate delete of a different record.
+    private string? _deleteBlockedTarget;
+    private string? _deleteBlockerReason;
+
+    public void RememberDeleteBlocker(string? targetName, string reason)
+    {
+        _deleteBlockedTarget = string.IsNullOrWhiteSpace(targetName) ? null : targetName.Trim();
+        _deleteBlockerReason = reason;
+    }
+
+    /// <summary>The remembered delete-block reason, but only when it names the same record.</summary>
+    public string? DeleteBlockerFor(string? targetName)
+    {
+        if (_deleteBlockerReason == null || _deleteBlockedTarget == null || string.IsNullOrWhiteSpace(targetName))
+            return null;
+        var t = targetName.Trim();
+        var same = t.Equals(_deleteBlockedTarget, StringComparison.OrdinalIgnoreCase)
+            || t.Contains(_deleteBlockedTarget, StringComparison.OrdinalIgnoreCase)
+            || _deleteBlockedTarget.Contains(t, StringComparison.OrdinalIgnoreCase);
+        return same ? _deleteBlockerReason : null;
+    }
     private string _userEvidence = string.Empty;
 
     public void MarkDirty() => HasUnsavedChanges = true;
@@ -80,6 +111,8 @@ public sealed partial class AgentSafetyState
         SelectedRecordHint = null;
         AddDialogOpen = false;
         JustSavedNewRecord = false;
+        _deleteBlockedTarget = null;
+        _deleteBlockerReason = null;
         _userEvidence = string.Empty;
     }
 

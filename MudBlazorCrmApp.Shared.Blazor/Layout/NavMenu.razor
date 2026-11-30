@@ -1,5 +1,6 @@
 ﻿@using System.Security.Claims
 @using MudBlazorCrmApp.Shared.Blazor.Components.Themes
+@implements IDisposable
 @inject AppService AppService
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject IStorageService LocalStorageService
@@ -7,6 +8,7 @@
 @inject NavigationManager Navigation
 @inject AppText L
 @inject AgentClientService Agent
+@inject Microsoft.Extensions.Logging.ILogger<NavMenu> Logger
 
 <MudThemeProvider @ref="mudThemeProvider" Theme="_theme" IsDarkMode="_isDarkMode" />
 <MudAppBar Color="Color.Inherit">
@@ -207,6 +209,7 @@
     private bool _agentEnabled;
     private bool _agentAuthed;
     private bool _agentStatusEnabled;
+    private bool _disposed;
 
     // Notification state
     private bool _notificationsOpen;
@@ -282,7 +285,7 @@
         // Robot button only for signed-in users (/login shares this layout; user report 2026-11-30).
         AuthenticationStateProvider.AuthenticationStateChanged += HandleAuthStateChanged;
         try { _agentAuthed = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated ?? false; }
-        catch { _agentAuthed = false; }
+        catch (Exception ex) { _agentAuthed = false; Logger.LogDebug(ex, "NavMenu could not read the authentication state"); }
         _agentStatusEnabled = await Agent.IsEnabledAsync();
         _agentEnabled = _agentAuthed && _agentStatusEnabled;
         await LoadNotificationCount();
@@ -291,11 +294,22 @@
     private async void HandleAuthStateChanged(Task<AuthenticationState> stateTask)
     {
         try { _agentAuthed = (await stateTask).User.Identity?.IsAuthenticated ?? false; }
-        catch { _agentAuthed = false; }
+        catch (Exception ex) { _agentAuthed = false; Logger.LogDebug(ex, "NavMenu received a faulted authentication state"); }
+        if (_disposed) return;
+        // The status probe can 401 while anonymous: re-probe once the user signs in.
         if (_agentAuthed && !_agentStatusEnabled)
             _agentStatusEnabled = await Agent.IsEnabledAsync();
+        if (_disposed) return;
         _agentEnabled = _agentAuthed && _agentStatusEnabled;
         StateHasChanged();
+    }
+
+    // Review H2 (2026-11-30): the auth subscription must be released with the component, or every
+    // MainLayout instantiation leaks a handler that HTTP-probes and re-renders a dead component.
+    public void Dispose()
+    {
+        _disposed = true;
+        AuthenticationStateProvider.AuthenticationStateChanged -= HandleAuthStateChanged;
     }
                             
     private void DrawerToggle()

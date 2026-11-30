@@ -251,6 +251,10 @@ body.agent-dock-top .mud-main-content { padding-top: calc(var(--agent-appbar-h, 
    right-side nav drawer, and dialogs are centered. Float mode keeps z 1450. */
 .agent-floating-panel.agent-panel__body.agent-docked { z-index: 1400; }
 
+/* Snackbars sit above the docked rail (1400) and dialogs (1300) so the delete-block toast is
+   actually visible next to the 380px left rail, not hidden behind it (review I2, 2026-11-30). */
+#mud-snackbar-container { z-index: 1500; }
+
 body.agent-dock-left .agent-panel__body.agent-docked {
     top: var(--agent-appbar-h, 64px);
     bottom: 0;
@@ -642,9 +646,10 @@ body.agent-dock-top .agent-mode__menu {
     border: 0;
     border-radius: 50%;
 }
-/* The icon menu opens toward the inline-start side (left in RTL) so it stays INSIDE the
-   panel: anchoring on the inline-end edge pushed it past the panel edge, and overflow:hidden
-   clipped it to just the number column (user screenshot 2026-11-30). */
+/* The icon menu anchors on the container's inline-start edge — in RTL that is the physical RIGHT
+   edge, and the menu box grows leftward from there, staying INSIDE the panel. Anchoring on the
+   inline-END edge pushed it past the panel edge, and overflow:hidden clipped it to just the
+   number column (user screenshot 2026-11-30). */
 .agent-mode--icon .agent-mode__menu {
     inset-inline-start: 0;
     inset-inline-end: auto;

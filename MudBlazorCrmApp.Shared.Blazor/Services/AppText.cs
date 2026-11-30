@@ -207,9 +207,15 @@ public class AppText
         // humans too (user feedback 2026-11-30).
         ["UI_DELETE_CONFIRM"] = ("آیا از حذف «{0}» مطمئن هستید؟", "Are you sure you want to delete \"{0}\"?"),
         // Structured delete-block reasons from the API (code has_dependents / fk_constraint). The
-        // phrases "قابل حذف نیست"/"cannot be deleted" are what the agent snapshot blocker matches.
-        ["UI_DELETE_HAS_DEPENDENTS"] = ("این رکورد {0} رکورد مرتبط دارد و قابل حذف نیست. ابتدا رکوردهای مرتبط را حذف کنید.", "This record has {0} related record(s) and cannot be deleted. Delete the related records first."),
-        ["UI_DELETE_FK_BLOCKED"] = ("این رکورد در حال استفاده است و قابل حذف نیست.", "This record is in use by other records and cannot be deleted."),
+        // fa/en phrases "قابل حذف نیست"/"cannot be deleted" are what the agent snapshot blocker
+        // matches (js/agent/03-AgentSnapshot.js); DeleteErrorContractTests enforces that coupling.
+        // Deliberately NO "delete the related records first" advice: mass-deleting a customer's
+        // sales/support cases is never a default remedy (review H1, 2026-11-30).
+        ["UI_DELETE_HAS_DEPENDENTS"] = ("این رکورد {0} رکورد مرتبط دارد و قابل حذف نیست.", "This record has {0} related record(s) and cannot be deleted."),
+        ["UI_DELETE_FK_BLOCKED"] = ("این رکورد در حال استفاده است و قابل حذف نیست.", "This record is in use and cannot be deleted."),
+        // fk_invalid_reference caption: must NOT match the delete-blocker regex, it is not about deletes.
+        ["UI_FK_INVALID_REFERENCE"] = ("رکوردی که این رکورد به آن اشاره می‌کند وجود ندارد.", "The record this entry points to was not found."),
+        ["UI_CONFLICT"] = ("این رکورد توسط شخص دیگری تغییر کرده است. دوباره بارگذاری کنید و تلاش کنید.", "The record was changed by someone else. Reload and try again."),
         ["UI_SERVER_ERROR"] = ("خطای سرور. لطفاً دوباره تلاش کنید.", "Server error. Please try again."),
         ["UI_CLOSE"] = ("بستن", "Close"),
         ["UI_SUBMIT"] = ("ثبت", "Submit"),
@@ -469,6 +475,10 @@ public class AppText
     };
 
     public string this[string key] => Get(key);
+
+    /// <summary>Both the fa and en captions for a key (used by the error-caption contract tests).</summary>
+    public static IReadOnlyList<string> AllCaptionsFor(string key) =>
+        Entries.TryGetValue(key, out var entry) ? [entry.Fa, entry.En] : [];
 
     public string Get(string key)
     {

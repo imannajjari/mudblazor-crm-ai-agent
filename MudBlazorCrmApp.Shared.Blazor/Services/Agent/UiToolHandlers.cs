@@ -239,6 +239,9 @@ public sealed class CloseComboHandler : IUiToolHandler
 
 public sealed class ClickActionHandler : IUiToolHandler
 {
+    // Grace for the error snackbar to render after the API fetch settles post destructive click.
+    private const int DestructiveToastSettleMs = 600;
+
     public string ToolName => "click_action";
     public async Task<UiToolResult> ExecuteAsync(JsonElement args, UiToolContext ctx, CancellationToken ct)
     {
@@ -287,7 +290,8 @@ public sealed class ClickActionHandler : IUiToolHandler
             if (readPrereqErr != null)
                 return new(JsonSerializer.Serialize(new { ok = false, blocked = true, reason = readPrereqErr }), false, null, ctx.CurrentSnapshotJson);
 
-            var deleteBlocker = AgentSafetyState.CheckDeleteBlockers(ctx.CurrentSnapshotJson, targetName);
+            var deleteBlocker = ctx.Safety.DeleteBlockerFor(targetName)
+                ?? AgentSafetyState.CheckDeleteBlockers(ctx.CurrentSnapshotJson, targetName);
             if (deleteBlocker != null)
             {
                 ctx.Safety.MarkDeleteRefused();
@@ -309,8 +313,16 @@ public sealed class ClickActionHandler : IUiToolHandler
         // A destructive click fires an async API call; its error snackbar (e.g. "قابل حذف نیست")
         // renders a beat after the fetch settles, so give it a moment before snapshotting (2026-11-30).
         if (risk == "destructive")
-            await Task.Delay(600, ct);
+            await Task.Delay(DestructiveToastSettleMs, ct);
         var snap = await ctx.Host.CaptureSnapshotAsync(ct);
+        if (risk == "destructive")
+        {
+            // Remember the failure per target so a retry of THIS record is refused with the real
+            // reason, while a later delete of a different record is not contaminated by this toast.
+            var blockerText = ExtractBlockerText(snap);
+            if (blockerText != null)
+                ctx.Safety.RememberDeleteBlocker(targetName, blockerText);
+        }
         var saveDidNotComplete = ctx.Host.EvaluateSaveIncomplete(res, snap, wasInDialog, risk,
             prevForm?.Title, prevForm?.HasNonEmptyField == true);
         var (_, nowInDialog) = ctx.Host.ReadUrlAndDialog(snap);
@@ -331,6 +343,25 @@ public sealed class ClickActionHandler : IUiToolHandler
         if ((risk is "save" or "destructive" && !saveDidNotComplete) || (wasInDialog && !nowInDialog))
             ctx.Safety.MarkSaved();
         return new(JsonSerializer.Serialize(new { result = ctx.Host.TryParseNode(res), saveDidNotComplete, snapshot = ctx.Host.TryParseNode(snap) }), false, null, snap);
+    }
+
+    /// <summary>First blocker phrase in the snapshot's inUseSummary or toasts (post-delete failure).</summary>
+    private static string? ExtractBlockerText(string snapshotJson)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(snapshotJson);
+            var root = doc.RootElement;
+            if (root.TryGetProperty("inUseSummary", out var sum) && sum.ValueKind == JsonValueKind.String
+                && AgentSafetyState.IsDeleteBlockerText(sum.GetString()))
+                return sum.GetString();
+            if (root.TryGetProperty("toasts", out var toasts) && toasts.ValueKind == JsonValueKind.Array)
+                foreach (var t in toasts.EnumerateArray())
+                    if (t.ValueKind == JsonValueKind.String && AgentSafetyState.IsDeleteBlockerText(t.GetString()))
+                        return t.GetString();
+        }
+        catch (JsonException) { /* invalid snapshot: no blocker claim */ }
+        return null;
     }
 }
 

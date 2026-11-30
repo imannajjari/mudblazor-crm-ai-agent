@@ -24,12 +24,12 @@
     }
 
     // ── detectDeleteBlocker ────────────────────────────────────────────────
+    // Scans only page-resident blockers (alerts/dialogs/validation), NOT toasts: a transient
+    // toast names no target here, and feeding it into blocksDelete refused later deletes of
+    // OTHER records (review M2, 2026-11-30). Post-delete toasts are handled agent-side in
+    // UiToolHandlers, where the targetName is known and the blocker is stored per target.
     function detectDeleteBlocker(root) {
-        // Toasts are scanned from document, not root: MudBlazor renders the snackbar
-        // container at body level, outside the page root. A failed delete ("قابل حذف نیست")
-        // must latch the blocker so the agent stops retrying the same delete.
         const candidates = Array.from(root.querySelectorAll('.mud-alert, .mud-dialog-content, .mud-error-text'))
-            .concat(Array.from(document.querySelectorAll('.mud-snackbar')))
             .filter(A.isVisible)
             .map(el => A.cleanText(el.innerText))
             .filter(Boolean);

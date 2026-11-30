@@ -68,6 +68,8 @@ builder.Services.AddControllers(options => options.Filters.Add<ApiExceptionFilte
     .AddOData(options => options.EnableQueryFeatures().AddRouteComponents("odata", modelBuilder.GetEdmModel()))
     .AddJsonOptions(options => options.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles);
 
+builder.Services.AddScoped<DeleteGuard>();
+
 builder.Services.AddOpenApi();
 
 builder.Services.AddCors(options =>
@@ -298,7 +300,13 @@ using (var scope = app.Services.CreateScope())
     var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
     var databaseExisted = userManager.Users.Any();
 
-    if (!databaseExisted)
+    if (!databaseExisted && !app.Environment.IsDevelopment())
+    {
+        // Demo accounts below carry fixed passwords committed to this repo (review M4, 2026-11-30):
+        // a fresh non-Development database must never receive them; create admins via /register.
+        Log.Error("Fresh database detected in {Environment}: demo seeding SKIPPED. Create the admin account via /register.", app.Environment.EnvironmentName);
+    }
+    else if (!databaseExisted)
     {
         var imageService = services.GetRequiredService<ImageService>();
 
@@ -320,8 +328,11 @@ using (var scope = app.Services.CreateScope())
             Photo = photo,
         };
 
-        await userManager.CreateAsync(adminUser, "testUser123!");
-        await userManager.AddToRoleAsync(adminUser, "Administrator");
+        var adminCreate = await userManager.CreateAsync(adminUser, "testUser123!");
+        if (adminCreate.Succeeded)
+            await userManager.AddToRoleAsync(adminUser, "Administrator");
+        else
+            Log.Warning("Seed admin user not created: {Errors}", string.Join("; ", adminCreate.Errors.Select(e => e.Description)));
  
         ApplicationUser normalUser = new()
         {
@@ -354,6 +365,8 @@ using (var scope = app.Services.CreateScope())
         var imanCreate = await userManager.CreateAsync(imanUser, "Iman@123!");
         if (imanCreate.Succeeded)
             await userManager.AddToRoleAsync(imanUser, "Administrator");
+        else
+            Log.Warning("Seed user iman not created: {Errors}", string.Join("; ", imanCreate.Errors.Select(e => e.Description)));
 
         if (File.Exists("Address.Data.json"))
         {
