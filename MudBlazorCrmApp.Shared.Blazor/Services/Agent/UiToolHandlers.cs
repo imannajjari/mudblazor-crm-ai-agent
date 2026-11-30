@@ -306,6 +306,10 @@ public sealed class ClickActionHandler : IUiToolHandler
         var res = await ctx.Host.InvokeDriverStringAsync("clickAction", ct, id);
         var targetNote = string.IsNullOrWhiteSpace(targetName) ? "" : $" ({targetName})";
         ctx.Ledger.Add($"کلیک دکمه|{actionText}{targetNote} [{risk}]");
+        // A destructive click fires an async API call; its error snackbar (e.g. "قابل حذف نیست")
+        // renders a beat after the fetch settles, so give it a moment before snapshotting (2026-11-30).
+        if (risk == "destructive")
+            await Task.Delay(600, ct);
         var snap = await ctx.Host.CaptureSnapshotAsync(ct);
         var saveDidNotComplete = ctx.Host.EvaluateSaveIncomplete(res, snap, wasInDialog, risk,
             prevForm?.Title, prevForm?.HasNonEmptyField == true);

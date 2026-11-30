@@ -202,7 +202,15 @@ public class AppText
 
         // Common UI & Dialogs
         ["UI_WARNING"] = ("هشدار", "Warning"),
-        ["UI_DELETE_CONFIRM"] = ("آیا از حذف این مورد مطمئن هستید؟", "Are you sure you want to delete this record?"),
+        // {0} = the record's name (or id): the agent's destructive-click safety gate needs the
+        // target's name visible in the confirm dialog, and a bare "this record" is unsafe for
+        // humans too (user feedback 2026-11-30).
+        ["UI_DELETE_CONFIRM"] = ("آیا از حذف «{0}» مطمئن هستید؟", "Are you sure you want to delete \"{0}\"?"),
+        // Structured delete-block reasons from the API (code has_dependents / fk_constraint). The
+        // phrases "قابل حذف نیست"/"cannot be deleted" are what the agent snapshot blocker matches.
+        ["UI_DELETE_HAS_DEPENDENTS"] = ("این رکورد {0} رکورد مرتبط دارد و قابل حذف نیست. ابتدا رکوردهای مرتبط را حذف کنید.", "This record has {0} related record(s) and cannot be deleted. Delete the related records first."),
+        ["UI_DELETE_FK_BLOCKED"] = ("این رکورد در حال استفاده است و قابل حذف نیست.", "This record is in use by other records and cannot be deleted."),
+        ["UI_SERVER_ERROR"] = ("خطای سرور. لطفاً دوباره تلاش کنید.", "Server error. Please try again."),
         ["UI_CLOSE"] = ("بستن", "Close"),
         ["UI_SUBMIT"] = ("ثبت", "Submit"),
         ["UI_UPDATE"] = ("به‌روزرسانی", "Update"),

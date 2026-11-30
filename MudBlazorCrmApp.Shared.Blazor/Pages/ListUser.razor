@@ -131,7 +131,7 @@
     {
         var result = await DialogService.ShowMessageBoxAsync(
             L["UI_WARNING"],
-            L["UI_DELETE_CONFIRM"],
+            string.Format(L["UI_DELETE_CONFIRM"], record.Email ?? record.Id ?? record.ToString()),
             L["ACTION_DELETE"],
             L["ACTION_CANCEL"]);
 

@@ -41,7 +41,7 @@
     function applyDockMode(docked) {
         measureAppbar();
         const phone = isPhone();
-        document.body.classList.toggle('agent-dock-right', !!docked && !phone);
+        document.body.classList.toggle('agent-dock-left', !!docked && !phone);
         document.body.classList.toggle('agent-dock-top', !!docked && phone);
         if (!docked) {
             if (stripObserver) { stripObserver.disconnect(); stripObserver = null; }
@@ -67,7 +67,7 @@
     }
 
     function handleDockResize(e, panel, dir) {
-        if (dir !== 'w' || !document.body.classList.contains('agent-dock-right')) return;
+        if (dir !== 'e' || !document.body.classList.contains('agent-dock-left')) return;
         const target = e.currentTarget ?? e.target;
         e.preventDefault();
         e.stopPropagation();
@@ -76,7 +76,7 @@
         const startW = rect.width;
         try { target.setPointerCapture(e.pointerId); } catch { /* ignore */ }
         function onMove(ev) {
-            const w = Math.min(window.innerWidth * 0.6, Math.max(320, startW - (ev.clientX - startX)));
+            const w = Math.min(window.innerWidth * 0.6, Math.max(320, startW + (ev.clientX - startX)));
             document.body.style.setProperty('--agent-dock-w', Math.round(w) + 'px');
         }
         function onUp() {
@@ -99,14 +99,14 @@
         if (!edge || edge.dataset.edgeBound === '1') return;
         edge.dataset.edgeBound = '1';
         edge.addEventListener('pointerdown', (e) => {
-            if (e.button !== 0 || !document.body.classList.contains('agent-dock-right')) return;
+            if (e.button !== 0 || !document.body.classList.contains('agent-dock-left')) return;
             const panel = document.querySelector('[data-testid="agent-panel"]');
             if (!panel) return;
             const startX = e.clientX;
             const startW = panel.getBoundingClientRect().width;
             try { edge.setPointerCapture(e.pointerId); } catch { /* ignore */ }
             const onMove = (ev) => {
-                const w = Math.min(window.innerWidth * 0.6, Math.max(320, startW - (ev.clientX - startX)));
+                const w = Math.min(window.innerWidth * 0.6, Math.max(320, startW + (ev.clientX - startX)));
                 document.body.style.setProperty('--agent-dock-w', Math.round(w) + 'px');
             };
             const onUp = () => {

@@ -1869,19 +1869,23 @@ namespace MudBlazorCrmApp.Migrations
                 {
                     b.HasOne("MudBlazorCrmApp.Shared.Models.Contact", "Contact")
                         .WithMany()
-                        .HasForeignKey("ContactId");
+                        .HasForeignKey("ContactId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("MudBlazorCrmApp.Shared.Models.Customer", "Customer")
                         .WithMany()
-                        .HasForeignKey("CustomerId");
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("MudBlazorCrmApp.Shared.Models.Lead", "Lead")
                         .WithMany()
-                        .HasForeignKey("LeadId");
+                        .HasForeignKey("LeadId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("MudBlazorCrmApp.Shared.Models.Opportunity", "Opportunity")
                         .WithMany()
-                        .HasForeignKey("OpportunityId");
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Contact");
 

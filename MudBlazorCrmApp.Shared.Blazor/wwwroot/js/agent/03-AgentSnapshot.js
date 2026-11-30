@@ -25,7 +25,11 @@
 
     // ── detectDeleteBlocker ────────────────────────────────────────────────
     function detectDeleteBlocker(root) {
+        // Toasts are scanned from document, not root: MudBlazor renders the snackbar
+        // container at body level, outside the page root. A failed delete ("قابل حذف نیست")
+        // must latch the blocker so the agent stops retrying the same delete.
         const candidates = Array.from(root.querySelectorAll('.mud-alert, .mud-dialog-content, .mud-error-text'))
+            .concat(Array.from(document.querySelectorAll('.mud-snackbar')))
             .filter(A.isVisible)
             .map(el => A.cleanText(el.innerText))
             .filter(Boolean);

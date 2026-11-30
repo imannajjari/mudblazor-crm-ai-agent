@@ -130,7 +130,7 @@
 
     private async void OnDelete(Activity record)
     {
-        var result = await DialogService.ShowMessageBoxAsync(L["UI_WARNING"], L["UI_DELETE_CONFIRM"], L["ACTION_DELETE"], L["ACTION_CANCEL"]);
+        var result = await DialogService.ShowMessageBoxAsync(L["UI_WARNING"], string.Format(L["UI_DELETE_CONFIRM"], record.Subject ?? record.Id!.Value.ToString()), L["ACTION_DELETE"], L["ACTION_CANCEL"]);
         if (result.GetValueOrDefault(false))
         {
             try

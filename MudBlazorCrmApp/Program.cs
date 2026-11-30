@@ -11,6 +11,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using MudBlazorCrmApp.Data;
+using MudBlazorCrmApp.Filters;
 using MudBlazorCrmApp.Models;
 using MudBlazorCrmApp.Services;
 using MudBlazorCrmApp.Services.Agent;
@@ -63,7 +64,7 @@ modelBuilder.EntitySet<Attachment>("Attachment");
 modelBuilder.EntitySet<EmailTemplate>("EmailTemplate");
 
 
-builder.Services.AddControllers()
+builder.Services.AddControllers(options => options.Filters.Add<ApiExceptionFilter>())
     .AddOData(options => options.EnableQueryFeatures().AddRouteComponents("odata", modelBuilder.GetEdmModel()))
     .AddJsonOptions(options => options.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles);
 
@@ -346,8 +347,13 @@ using (var scope = app.Services.CreateScope())
             Photo = photo,
         };
 
-        await userManager.CreateAsync(imanUser, "iman");
-        await userManager.AddToRoleAsync(imanUser, "Administrator");
+        // "iman" failed Identity's default password policy, CreateAsync returned Failed, and
+        // AddToRoleAsync then threw SQLite FOREIGN KEY constraint failed on a null user id
+        // (crashed startup on a fresh DB, seen 2026-11-30). Use a policy-valid password and
+        // only grant the role when the user was actually created.
+        var imanCreate = await userManager.CreateAsync(imanUser, "Iman@123!");
+        if (imanCreate.Succeeded)
+            await userManager.AddToRoleAsync(imanUser, "Administrator");
 
         if (File.Exists("Address.Data.json"))
         {

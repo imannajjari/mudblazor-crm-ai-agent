@@ -6,6 +6,7 @@
 @inject AppText L
 @inject IJSRuntime JS
 @inject NavigationManager Nav
+@inject AuthenticationStateProvider AuthState
 @inject Microsoft.Extensions.Logging.ILogger<AgentPanel> Logger
 
 <div data-agent-enabled="@_enabled" data-agent-open="@Agent.IsDrawerOpen">
@@ -320,6 +321,11 @@
 
 @code {
     private bool _enabled;
+    // The agent is for signed-in users only. /login and /register share MainLayout, so an
+    // ungated panel showed up on the login page (user report 2026-11-30): _enabled is now
+    // authed && server-enabled, and auth changes re-evaluate it live.
+    private bool _authed;
+    private bool _serverEnabled;
     private bool _showHistory;
     private bool _isListening;
     private string _taskInput = string.Empty;
@@ -337,7 +343,8 @@
     private const int GreetingCount = 10;
     private const int CopiedChatFeedbackMs = 1200;
 
-    // Reference dock model (2026-11-29): the panel is docked by default everywhere - a right bar
+    // Reference dock model (2026-11-29, rail moved to the left 2026-11-30): the panel is docked by
+    // default everywhere - a left bar
     // on wide screens, a band under the app bar up to 1023px (this app's own breakpoint, wider
     // than the reference PHONE_WIDTH=600 per user request: their windows are ~1000px). _expanded
     // is the opt-in to the large movable window, offered in every variant. Sizes live only in JS
@@ -540,11 +547,32 @@
         _greeting = PickGreeting();
         Agent.OnStateChanged += HandleStateChanged;
         Agent.OnLogoutCleared += HandleLogoutCleared;
-        _enabled = await Agent.IsEnabledAsync();
+        AuthState.AuthenticationStateChanged += HandleAuthStateChanged;
+        try { _authed = (await AuthState.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated ?? false; }
+        catch { _authed = false; }
+        _serverEnabled = await Agent.IsEnabledAsync();
+        _enabled = _authed && _serverEnabled;
         if (_enabled)
         {
             await Agent.LoadChatsAsync();
         }
+    }
+
+    private async void HandleAuthStateChanged(Task<AuthenticationState> stateTask)
+    {
+        try { _authed = (await stateTask).User.Identity?.IsAuthenticated ?? false; }
+        catch { _authed = false; }
+        // The status probe can 401 while anonymous: re-probe once the user signs in.
+        if (_authed && !_serverEnabled)
+            _serverEnabled = await Agent.IsEnabledAsync();
+        _enabled = _authed && _serverEnabled;
+        if (!_enabled)
+        {
+            // Logout must also drop the docked-rail body classes, or the login page keeps a
+            // blank left gutter from the still-pinned (but now hidden) panel.
+            try { await JS.InvokeVoidAsync("crmAgentDriver.applyDockMode", false); } catch { /* driver not ready */ }
+        }
+        if (!_disposed) StateHasChanged();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -791,6 +819,7 @@
         _disposed = true;
         Agent.OnStateChanged -= HandleStateChanged;
         Agent.OnLogoutCleared -= HandleLogoutCleared;
+        AuthState.AuthenticationStateChanged -= HandleAuthStateChanged;
         _stateSaveCts?.Cancel();
         _stateSaveCts?.Dispose();
         StopVoiceCaptureWithoutAwait();

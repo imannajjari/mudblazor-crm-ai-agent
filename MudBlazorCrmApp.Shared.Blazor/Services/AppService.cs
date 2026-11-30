@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Web;
 using MudBlazorCrmApp.Shared.Blazor.Authorization;
@@ -12,23 +13,71 @@ namespace MudBlazorCrmApp.Shared.Blazor.Services;
 
 public class AppService(
     HttpClient httpClient,
-    AuthenticationStateProvider authenticationStateProvider)
+    AuthenticationStateProvider authenticationStateProvider,
+    AppText text)
 {
     private readonly IdentityAuthenticationStateProvider authenticationStateProvider
             = authenticationStateProvider as IdentityAuthenticationStateProvider
                 ?? throw new InvalidOperationException();
 
-    private static async Task HandleResponseErrorsAsync(HttpResponseMessage response)
+    private async Task HandleResponseErrorsAsync(HttpResponseMessage response)
     {
         if (!response.IsSuccessStatusCode
             && response.StatusCode != HttpStatusCode.Unauthorized
             && response.StatusCode != HttpStatusCode.NotFound)
         {
             var message = await response.Content.ReadAsStringAsync();
-            throw new Exception(message);
+            throw new Exception(DescribeApiError(message));
         }
 
         response.EnsureSuccessStatusCode();
+    }
+
+    /// <summary>
+    /// The API returns machine-readable errors ({ code, count, message }) — see DeleteGuard and
+    /// ApiExceptionFilter — instead of the 500 HTML page. Map known codes to the UI language so the
+    /// snackbar (and the agent's page snapshot) shows a short, real message. The fa/en texts contain
+    /// the "قابل حذف نیست"/"cannot be deleted" phrases the agent delete-blocker pattern matches.
+    /// </summary>
+    private string DescribeApiError(string body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            var root = doc.RootElement;
+            if (root.TryGetProperty("code", out var codeEl) && codeEl.ValueKind == JsonValueKind.String)
+            {
+                switch (codeEl.GetString())
+                {
+                    case "has_dependents":
+                        var count = root.TryGetProperty("count", out var cEl) && cEl.TryGetInt32(out var n) ? n : 0;
+                        return string.Format(text["UI_DELETE_HAS_DEPENDENTS"], count);
+                    case "fk_constraint":
+                        return text["UI_DELETE_FK_BLOCKED"];
+                    case "concurrency_conflict":
+                        return text["UI_SERVER_ERROR"];
+                }
+            }
+            foreach (var prop in new[] { "message", "detail", "title" })
+            {
+                if (root.TryGetProperty(prop, out var mEl) && mEl.ValueKind == JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(mEl.GetString()))
+                {
+                    return mEl.GetString()!;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // not JSON: fall through to the raw body
+        }
+
+        // Never paste an HTML error page into the snackbar/agent snapshot.
+        if (string.IsNullOrWhiteSpace(body) || body.TrimStart().StartsWith('<'))
+        {
+            return text["UI_SERVER_ERROR"];
+        }
+        return body.Trim();
     }
 
     public class ODataResult<T>
