@@ -317,8 +317,11 @@ public sealed class ClickActionHandler : IUiToolHandler
             ctx.Safety.SelectedRecordHint = null;
             ctx.Safety.ClearAddDialogOpen();
             // Arms the duplicate-record guard only for an add dialog that closed on a real save, so a
-            // closed edit or cancelled dialog never blocks the next legitimate add click.
-            if (risk == "save" && !saveDidNotComplete && addDialogWasOpen)
+            // closed edit or cancelled dialog never blocks the next legitimate add click. The title
+            // fallback keeps the guard working when the dialog was opened by the user (or by a label
+            // that is not add-like), where no opening click was ever seen.
+            if (risk == "save" && !saveDidNotComplete &&
+                (addDialogWasOpen || AgentSafetyState.IsAddLikeLabel(prevForm?.Title)))
                 ctx.Safety.MarkJustSavedNewRecord();
         }
         if ((risk is "save" or "destructive" && !saveDidNotComplete) || (wasInDialog && !nowInDialog))

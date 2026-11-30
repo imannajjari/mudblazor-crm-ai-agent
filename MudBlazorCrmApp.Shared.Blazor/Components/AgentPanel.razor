@@ -423,10 +423,22 @@
         try
         {
             var res = await JS.InvokeAsync<string>("crmAgentDriver.startVoiceInput", _dotNetRef);
-            _isListening = res.Contains("\"started\":true", StringComparison.Ordinal);
+            _isListening = VoiceStarted(res);
             if (!_isListening) Logger.LogDebug("Voice capture did not start: {Result}", res);
         }
         catch (JSException) { _isListening = false; }
+    }
+
+    // Parsed, not string-matched: the JS payload shape is a contract that whitespace must not break.
+    private static bool VoiceStarted(string startResultJson)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(startResultJson);
+            return doc.RootElement.TryGetProperty("started", out var s) &&
+                   s.ValueKind == System.Text.Json.JsonValueKind.True;
+        }
+        catch (System.Text.Json.JsonException) { return false; }
     }
 
     // The panel owns the mic UI state: JS reports OnVoiceEnded only when capture truly ended, so a
@@ -438,6 +450,18 @@
         _interimPhrase = string.Empty;
         try { await JS.InvokeAsync<string>("crmAgentDriver.stopVoiceInput"); }
         catch (JSException) { /* the circuit is already tearing down */ }
+    }
+
+    // Logout and Dispose cannot await the round trip: the stop is fire-and-forget, but a faulted stop
+    // (usually a disconnected circuit) is still logged instead of vanishing.
+    private void StopVoiceCaptureWithoutAwait()
+    {
+        if (!_isListening) return;
+        _isListening = false;
+        _interimPhrase = string.Empty;
+        _ = JS.InvokeVoidAsync("crmAgentDriver.stopVoiceInput").AsTask().ContinueWith(
+            t => Logger.LogDebug(t.Exception?.GetBaseException(), "Voice capture stop failed."),
+            TaskContinuationOptions.OnlyOnFaulted);
     }
 
     // Reference useVoiceInput interim flow: the phrase being spoken arrives as it grows
@@ -534,7 +558,10 @@
         }
         if (!_enabled) return;
         if (!Agent.IsDrawerOpen && _isListening)
+        {
             await StopVoiceCaptureAsync(); // the app bar can close the drawer without going through ClosePanel
+            StateHasChanged();             // no event handler re-renders this path, so the mic icon would stay lit
+        }
         if (Agent.IsDrawerOpen)
         {
             _dotNetRef ??= DotNetObjectReference.Create(this);
@@ -636,14 +663,7 @@
         _stateSaveCts?.Cancel();
         _stateSaveCts?.Dispose();
         _stateSaveCts = null;
-        if (_isListening)
-        {
-            // Dictation must not outlive the session: its callbacks would refill the draft that was
-            // just cleared for the next user, and that draft would then be persisted.
-            _isListening = false;
-            _interimPhrase = string.Empty;
-            _ = JS.InvokeVoidAsync("crmAgentDriver.stopVoiceInput");
-        }
+        StopVoiceCaptureWithoutAwait(); // dictation must not outlive the session: its callbacks would refill the draft just cleared for the next user
         _taskInput = string.Empty;
         _answerInput = string.Empty;
         _showHistory = false;
@@ -773,12 +793,7 @@
         Agent.OnLogoutCleared -= HandleLogoutCleared;
         _stateSaveCts?.Cancel();
         _stateSaveCts?.Dispose();
-        if (_isListening)
-        {
-            _isListening = false;
-            _interimPhrase = string.Empty;
-            _ = JS.InvokeVoidAsync("crmAgentDriver.stopVoiceInput");
-        }
+        StopVoiceCaptureWithoutAwait();
         _dotNetRef?.Dispose();
     }
 }

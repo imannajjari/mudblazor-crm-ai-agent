@@ -90,6 +90,14 @@ public class AgentJsGraphContractTests
     }
 
     [Fact]
+    public void VoiceStartResult_StillCarriesTheStartedFlagThePanelParses()
+    {
+        var voice = ReadAgentFile("agent", "10-AgentVoice.js");
+        Assert.Contains("started: true", voice, StringComparison.Ordinal);
+        Assert.Contains("started: false", voice, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Entry_IsLoadedAsAModule_AndNoDocumentWriteLoaderRemains()
     {
         var repoRoot = LocateSharedBlazor().Parent!.FullName;

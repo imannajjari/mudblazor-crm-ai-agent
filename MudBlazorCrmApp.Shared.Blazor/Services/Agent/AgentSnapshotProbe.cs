@@ -21,9 +21,13 @@ public static class AgentSnapshotProbe
         foreach (var f in fields.EnumerateArray())
         {
             hasFields = true;
-            // A non-string value (number/bool) is real content; only blank strings count as empty.
             var text = f.TryGetProperty("value", out var v)
-                ? (v.ValueKind == JsonValueKind.String ? v.GetString() : v.ToString())
+                ? v.ValueKind switch
+                {
+                    JsonValueKind.String => v.GetString(),
+                    JsonValueKind.Null or JsonValueKind.Undefined => null,
+                    _ => v.ToString(), // a number or bool is real content
+                }
                 : null;
             if (!string.IsNullOrWhiteSpace(text))
                 return new FormState(title, true, true);

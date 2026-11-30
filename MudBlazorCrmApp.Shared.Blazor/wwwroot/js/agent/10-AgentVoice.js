@@ -77,7 +77,7 @@
             return JSON.stringify({ supported: true, started: true });
         } catch (err) {
             try { rec?.abort(); } catch { /* ignore */ }
-            A._state.activeRecognition = null; // the previous session was aborted above, nothing is live
+            A._state.activeRecognition = null; // nothing usable is left: the previous session was aborted above, this one never started
             return JSON.stringify({ supported: true, started: false, error: err?.message || 'Voice start failed.' });
         }
     }

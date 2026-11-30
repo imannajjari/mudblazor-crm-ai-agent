@@ -13,7 +13,6 @@ namespace MudBlazorCrmApp.Tests;
 public class AgentDuplicateRecordGuardTests
 {
     private const string Outside = """{"url":"/Customer","inDialog":false,"title":"مشتریان","fields":[]}""";
-    private const string InsideAdd = """{"url":"/Customer","inDialog":true,"title":"افزودن مشتری","fields":[{"value":"ali"}]}""";
 
     [Theory]
     [InlineData("افزودن مشتری", true)]
@@ -28,24 +27,40 @@ public class AgentDuplicateRecordGuardTests
         Assert.Equal(expected, AgentSafetyState.IsAddLikeLabel(label));
 
     [Theory]
-    [InlineData("افزودن", true)]
-    [InlineData("ویرایش", false)]
-    public async Task SavedDialogClosing_ArmsTheGuardOnlyForAFlowThatOpenedAnAddDialog(string openLabel, bool shouldArm)
+    [InlineData("افزودن", "افزودن مشتری", true)]
+    [InlineData("ویرایش", "ویرایش مشتری", false)]
+    [InlineData("Open", "افزودن مشتری", true)]
+    public async Task SavedDialogClosing_ArmsTheGuardOnlyForAnAddDialog(string openLabel, string dialogTitle, bool shouldArm)
     {
         var safety = new AgentSafetyState();
-        var host = new StubUiHost { Label = openLabel, Risk = "read", NextSnapshot = InsideAdd };
+        var inside = Inside(dialogTitle);
+        var host = new StubUiHost { Label = openLabel, Risk = "read", NextSnapshot = inside };
 
         await new ClickActionHandler().ExecuteAsync(Parse("""{"id":"btn_open"}"""), Ctx(safety, host, Outside), default);
-        Assert.Equal(shouldArm, safety.AddDialogOpen); // only an add-like opening click is remembered
+        Assert.Equal(openLabel is "افزودن", safety.AddDialogOpen); // only an add-like opening click is tracked
 
         host.Label = "ذخیره";
         host.Risk = "save";
         host.NextSnapshot = Outside;
-        await new ClickActionHandler().ExecuteAsync(Parse("""{"id":"btn_save"}"""), Ctx(safety, host, InsideAdd), default);
+        await new ClickActionHandler().ExecuteAsync(Parse("""{"id":"btn_save"}"""), Ctx(safety, host, inside), default);
 
         Assert.Equal(shouldArm, safety.JustSavedNewRecord);
         Assert.False(safety.AddDialogOpen);
     }
+
+    [Fact]
+    public async Task AddDialogOpenedByTheUser_StillArmsTheGuardOnSave()
+    {
+        var safety = new AgentSafetyState(); // no opening click was ever made: the dialog was already up
+        var host = new StubUiHost { Label = "ذخیره", Risk = "save", NextSnapshot = Outside };
+
+        await new ClickActionHandler().ExecuteAsync(Parse("""{"id":"btn_save"}"""), Ctx(safety, host, Inside("افزودن مشتری")), default);
+
+        Assert.True(safety.JustSavedNewRecord);
+    }
+
+    private static string Inside(string dialogTitle) =>
+        $$"""{"url":"/Customer","inDialog":true,"title":"{{dialogTitle}}","fields":[{"value":"ali"}]}""";
 
     [Fact]
     public async Task ClickOutsideAnyDialog_DropsAStaleAddDialogFlag()
@@ -92,6 +107,7 @@ public class AgentDuplicateRecordGuardTests
     [InlineData("""{"title":"افزودن مشتری","fields":[{"value":"ali"}]}""", true, true)]
     [InlineData("""{"title":"ویرایش","fields":[{"value":42}]}""", true, true)]
     [InlineData("""{"title":"صفحه","fields":[]}""", false, false)]
+    [InlineData("""{"title":"ویرایش","fields":[{"value":null}]}""", false, true)]
     [InlineData("""{"title":"صفحه"}""", false, false)]
     public void SnapshotProbe_ReadsFormState(string snapshot, bool hasNonEmptyField, bool hasFields)
     {
