@@ -22,6 +22,6 @@ This file is the single source of truth for AI assistants working in `MudBlazorC
 ## 4. Build & Test Verification (Windows `.NET 10`)
 ```powershell
 $env:MSBuildEnableWorkloadResolver="false"
-dotnet test "c:\Projects\AI Agent\MudBlazorCrmApp\MudBlazorCrmApp.Tests\MudBlazorCrmApp.Tests.csproj" --no-restore
+dotnet test MudBlazorCrmApp.Tests/MudBlazorCrmApp.Tests.csproj --no-restore   # run from the repository root
 ```
 Note: If `MudBlazorCrmApp.exe` is running (e.g. `http://localhost:5025`), rebuilds hit `MSB3027` file lock; stop the running dev process or build cleanly first.

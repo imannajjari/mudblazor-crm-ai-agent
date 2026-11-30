@@ -4,13 +4,14 @@
 - **Build & Test (`.NET 10` workload resolver workaround):**
   ```powershell
   $env:MSBuildEnableWorkloadResolver="false"
-  dotnet test "c:\Projects\AI Agent\MudBlazorCrmApp\MudBlazorCrmApp.Tests\MudBlazorCrmApp.Tests.csproj" --no-restore
+  # run from the repository root
+  dotnet test MudBlazorCrmApp.Tests/MudBlazorCrmApp.Tests.csproj --no-restore
   ```
 - **Run Server (`http://localhost:5025`):**
   ```powershell
   $env:MSBuildEnableWorkloadResolver="false"
   $env:ASPNETCORE_ENVIRONMENT="Development"
-  dotnet run --no-build --project "c:\Projects\AI Agent\MudBlazorCrmApp\MudBlazorCrmApp\MudBlazorCrmApp.csproj" --urls "http://localhost:5025"
+  dotnet run --no-build --project MudBlazorCrmApp/MudBlazorCrmApp.csproj --urls "http://localhost:5025"
   ```
 - **Git Push (`agent-repo main`):**
   ```powershell
@@ -22,7 +23,7 @@
 - **Code Review Gate:** Before every `git commit` or `git push`, a separate Code Review agent must review `git diff` against `.agents/skills/code-review-protocol/SKILL.md` and `GEMINI.md` (5-tier severity, confidence labels, SOLID principles, `<= 250 LOC` classes, `<= 50 LOC` methods, no silent `catch { }`, no hardcoding).
 - **Critical Blocker Policy:** If a task hits an unresolvable critical blocker, document it below and continue to the next task without pushing broken changes.
 - **Browser Test Hang Policy:** If a browser E2E run stalls for >1–2 minutes, inspect a screenshot; if unresponsive, skip browser E2E and rely on `dotnet test` + live API/unit verification.
-- **Read-Only Blueprint:** Never modify `c:\Projects\AI Agent\ai-agent-blueprint` unless explicitly instructed by the user.
+- **Read-Only Blueprint:** Never modify the external `AI Agent` blueprint repository (it lives outside this repository) unless explicitly instructed by the user.
 - **AFK Shutdown Policy:** Only run `shutdown /s /f /t 0` when the user is AFK and all tasks are completed or documented. (User returned at `02:33+03:30`; do not auto-shutdown without explicit re-confirmation.)
 
 ## 3. Verified Baseline & Known Issues
