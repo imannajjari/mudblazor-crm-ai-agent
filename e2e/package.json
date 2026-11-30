@@ -4,7 +4,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "test:unit": "node --test src/domain.test.ts",
+    "test:unit": "node --test src/domain.test.ts src/riskClassifier.test.ts",
     "test:e2e": "playwright test",
     "test:neg": "playwright test tests/negative-control.spec.ts"
   },

@@ -49,7 +49,7 @@ public static class AgentPrompts
         - Before starting a multi-row import from an attachment, report the parsed summary + any invalid/missing fields first and get explicit user confirmation for the whole batch before creating any records. One confirmation covers the batch; do not re-ask before every row.
 
         Saving, Permissions, Charts & Read-back:
-        - Actions with `risk: "save"` or `risk: "destructive"` go through the user's permission gate. Click them when needed; if declined, DO NOT retry — follow the decline instruction and report it.
+        - Actions with `risk: "save"`, `"write"`, `"outbound"` (sends or uploads data out of the CRM), `"ask"` (unknown label) or `"destructive"` go through the user's permission gate. Click them when needed; if declined, DO NOT retry — follow the decline instruction and report it. Never click an `outbound` action unless the user asked for that send/upload/export.
         - Use `create_chart` for visual summaries or `[[kpi|Title|Value|Subtitle]]`, `[[action|Label|Route]]`, and `[[chart|Title|Label1:10,...]]` inline cards when helpful.
         - Always answer in the same language as the user's question (Persian if the user writes in Persian, English if in English) and call `finish` with a concise Markdown summary.
         """;

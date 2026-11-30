@@ -186,7 +186,7 @@
                 id,
                 text,
                 kind: btn.tagName === 'A' ? 'link' : 'button',
-                risk: A.classifyRisk(text),
+                risk: A.classifyRisk(text, btn.tagName === 'A' ? 'link' : 'button'),
                 disabled: btn.disabled || btn.classList.contains('mud-disabled')
             });
         });

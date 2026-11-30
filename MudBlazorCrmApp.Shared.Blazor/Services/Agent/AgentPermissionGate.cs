@@ -60,12 +60,14 @@ public sealed class AgentPermissionGate
 
         var effectiveRisk = risk == "confirm" ? "save" : risk;
         var allowAutoBypass = mode == AgentMode.Auto && !adviceOnlyGoal;
-        var needsPrompt = risk is "destructive" or "confirm" || effectiveRisk switch
+        // "outbound" (send/upload/share/import) and unknown labels ("ask" or any value this gate does
+        // not know) fail closed: they prompt in every mode, Auto included.
+        var needsPrompt = risk is "destructive" or "confirm" or "outbound" || effectiveRisk switch
         {
             "read" => false,
             "light" or "export" => mode == AgentMode.Manual && !_alwaysAllowed.Contains(scopeKey),
             "save" or "write" => !allowAutoBypass && !_alwaysAllowed.Contains(scopeKey),
-            _ => !allowAutoBypass && !_alwaysAllowed.Contains(scopeKey)
+            _ => !_alwaysAllowed.Contains(scopeKey)
         };
 
         if (!needsPrompt)

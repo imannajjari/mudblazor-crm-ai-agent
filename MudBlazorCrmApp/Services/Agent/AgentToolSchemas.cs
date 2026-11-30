@@ -206,7 +206,7 @@ public static class AgentToolSchemas
             "type": "function",
             "function": {
               "name": "click_action",
-              "description": "Click a button or link by its id from the latest snapshot. Actions with risk 'save' or 'destructive' go through the user's permission gate.",
+              "description": "Click a button or link by its id from the latest snapshot. Actions with risk 'save', 'write', 'outbound', 'ask' or 'destructive' go through the user's permission gate ('outbound' and 'ask' always prompt, even in Auto mode).",
               "parameters": {
                 "type": "object",
                 "properties": {
