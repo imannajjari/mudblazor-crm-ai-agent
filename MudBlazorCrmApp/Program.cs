@@ -294,12 +294,27 @@ using (var scope = app.Services.CreateScope())
     var services = scope.ServiceProvider;
     var ctx = services.GetRequiredService<ApplicationDbContext>();
 
-    ctx.Database.Migrate();
+    try
+    {
+        ctx.Database.Migrate();
+    }
+    catch (Exception ex)
+    {
+        Log.Fatal(ex, "Database migration failed; the app will continue but data access may be broken.");
+    }
 
     // First-start seeding: role + bootstrap admin on any fresh DB, demo data in Development only
-    // (see SeedData).
-    var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
-    await SeedData.RunAsync(ctx, services, userManager, builder.Configuration, app.Environment.IsDevelopment());
+    // (see SeedData). Wrapped so a seeding failure (bad seed data, missing image, policy mismatch)
+    // can never take the whole app down on startup.
+    try
+    {
+        var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
+        await SeedData.RunAsync(ctx, services, userManager, builder.Configuration, app.Environment.IsDevelopment());
+    }
+    catch (Exception ex)
+    {
+        Log.Fatal(ex, "Database seeding failed; the app will continue but demo data may be incomplete.");
+    }
 }
 app.UseRateLimiter();
 app.Run();

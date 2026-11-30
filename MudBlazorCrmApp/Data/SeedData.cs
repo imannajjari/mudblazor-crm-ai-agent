@@ -148,7 +148,9 @@ public static class SeedData
             Photo = photo,
         };
 
-        await userManager.CreateAsync(normalUser, "testUser123!");
+        var normalCreate = await userManager.CreateAsync(normalUser, "testUser123!");
+        if (!normalCreate.Succeeded)
+            SeedLog.Warning("Seed normal user not created: {Errors}", string.Join("; ", normalCreate.Errors.Select(e => e.Description)));
 
         var imanUser = new ApplicationUser
         {

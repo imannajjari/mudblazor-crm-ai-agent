@@ -68,7 +68,7 @@ public static class AgentProviderRetry
                 // A gateway that names its own rate-limit window (Retry-After) gets honoured.
                 var retryAfter = RetryAfterSeconds(response);
                 if (retryAfter > 0)
-                    delayMs = Math.Min(retryAfter * 1000L, 30_000);
+                    delayMs = Math.Min(retryAfter * 1000L, 60_000);
 
                 logger.LogInformation("LLM provider attempt {Attempt}/{Max} got {StatusCode}; retrying.",
                     attempt, maxAttempts, (int)response.StatusCode);
@@ -132,12 +132,12 @@ public static class AgentProviderRetry
         if (ra == null) return 0;
         // Numeric Retry-After values are parsed into Delta by the HTTP stack.
         if (ra.Delta is { } d && d > TimeSpan.Zero)
-            return (int)Math.Min(d.TotalSeconds, 30);
+            return (int)Math.Min(d.TotalSeconds, 60);
         // Date-form Retry-After ("Retry-After: <HTTP-date>") is also valid for 429/503.
         if (ra.Date is { } date)
         {
             var seconds = (int)(date.UtcDateTime - DateTimeOffset.UtcNow).TotalSeconds;
-            if (seconds > 0) return Math.Min(seconds, 30);
+            if (seconds > 0) return Math.Min(seconds, 60);
         }
         return 0;
     }
