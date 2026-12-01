@@ -428,15 +428,20 @@ html, body {
 
 .mud-main-content {
     height: 100vh;
-    overflow-y: auto;
-    overflow-x: hidden;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
     min-width: 0;
     max-width: 100%;
 }
 
 .mud-main-content > .mud-container {
+    flex: 1 1 auto;
+    min-height: 0;
     min-width: 0;
     max-width: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
 }
 
 .mud-card,
