@@ -20,6 +20,9 @@ public class AgentController(
     {
         var opts = optionsAccessor.Value;
         opts.Normalize();
+        if (User?.Identity?.IsAuthenticated != true)
+            return Ok(new AgentStatusModel { UseAgent = opts.Enabled });
+
         return Ok(new AgentStatusModel
         {
             UseAgent = opts.Enabled,

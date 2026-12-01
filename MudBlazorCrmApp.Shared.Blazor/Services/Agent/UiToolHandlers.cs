@@ -356,6 +356,11 @@ public sealed class ClickActionHandler : IUiToolHandler
                 (addDialogWasOpen || AgentSafetyState.IsAddLikeLabel(prevForm?.Title)))
                 ctx.Safety.MarkJustSavedNewRecord();
         }
+        // An add page (not a dialog) saved by its own Add button also leaves the record in place: arm the same guard.
+        if (risk == "save" && !saveDidNotComplete && isAddLike && !nowInDialog)
+            ctx.Safety.MarkJustSavedNewRecord();
+        if (risk == "save" && !saveDidNotComplete)
+            ctx.Safety.MarkRecordSaved();
         if ((risk is "save" or "destructive" && !saveDidNotComplete) || (wasInDialog && !nowInDialog))
             ctx.Safety.MarkSaved();
         return new(JsonSerializer.Serialize(new { result = ctx.Host.TryParseNode(res), saveDidNotComplete, snapshot = ctx.Host.TryParseNode(snap) }), false, null, snap);

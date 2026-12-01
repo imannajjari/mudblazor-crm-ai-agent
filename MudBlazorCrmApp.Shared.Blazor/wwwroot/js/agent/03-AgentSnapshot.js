@@ -174,6 +174,7 @@
 
         // Actions
         const actions = [];
+        const formOpen = A.isFormOpen(root);
         root.querySelectorAll('button, a.mud-button-root').forEach(btn => {
             if (!A.isVisible(btn)) return;
             if (btn.closest('.mud-tab')) return;
@@ -186,7 +187,7 @@
                 id,
                 text,
                 kind: btn.tagName === 'A' ? 'link' : 'button',
-                risk: A.classifyRisk(text, btn.tagName === 'A' ? 'link' : 'button'),
+                risk: A.classifyRisk(text, btn.tagName === 'A' ? 'link' : 'button', formOpen),
                 disabled: btn.disabled || btn.classList.contains('mud-disabled')
             });
         });

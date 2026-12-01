@@ -45,4 +45,8 @@
     </AssemblyAttribute>
   </ItemGroup>
 
+  <Target Name="StopLeftoverApp" BeforeTargets="Build" Condition="'$(Configuration)' == 'Debug' And $([MSBuild]::IsOSPlatform('Windows'))">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\scripts\stop-running-app.ps1&quot; -DllPath &quot;$(TargetPath)&quot;" ContinueOnError="true" StandardOutputImportance="low" />
+  </Target>
+
 </Project>

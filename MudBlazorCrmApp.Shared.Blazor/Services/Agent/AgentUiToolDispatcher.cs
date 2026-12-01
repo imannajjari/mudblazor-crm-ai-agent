@@ -53,6 +53,7 @@ public sealed class AgentUiToolDispatcher(
     public bool IsVisionEnabled { get; set; } = true;
     public void ResetSafety() => ResetSafety(false, false, false);
     public void MarkRecordRead() => _safety.MarkRead();
+    public bool SavedThisTask => _safety.SavedThisTask;
     public string? CheckFinishAllowed() => _safety.CheckFinishOrNavAllowed();
     public void SetUserEvidence(string? evidence) => _safety.SetUserEvidence(evidence);
     public void AppendUserEvidence(string? text) => _safety.AppendUserEvidence(text);
@@ -113,9 +114,11 @@ public sealed class AgentUiToolDispatcher(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "UI tool '{ToolName}' failed.", name);
-            return (JsonSerializer.Serialize(new { ok = false, error = ex.Message }), false, null, currentSnapshotJson);
+            return (JsonSerializer.Serialize(new { ok = false, error = ToolFailedMessage }), false, null, currentSnapshotJson);
         }
     }
+
+    internal const string ToolFailedMessage = "The tool failed unexpectedly. Take a fresh screen snapshot, then try a different step or ask the user.";
 
     public async Task ClearPanelStateAsync(CancellationToken ct = default)
     {

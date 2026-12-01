@@ -87,7 +87,6 @@ builder.Services.AddAuthorization();
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
 {
     options.UseSqlite(builder.Configuration.GetConnectionString("ApplicationDbContext"));
-    options.ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
 });
 
 builder.Services.AddRazorPages();
@@ -185,6 +184,7 @@ builder.Services.AddHttpClient("Loopback")
             AgentLoopbackPolicy.AcceptLoopbackCertificate(request, cert)
     });
 builder.Services.AddSingleton<IAgentRateLimiter, MemoryCacheRateLimiter>();
+builder.Services.AddSingleton<AgentTaskBudgetTracker>();
 builder.Services.AddSingleton<IAgentHelpCatalog, AgentHelpService>();
 builder.Services.AddSingleton<HelpSessionStore>();
 builder.Services.AddSingleton<AgentAttachmentPolicy>();

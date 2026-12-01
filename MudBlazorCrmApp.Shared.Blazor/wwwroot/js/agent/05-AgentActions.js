@@ -36,7 +36,7 @@
         }
         const label = A.cleanText(el.innerText || el.getAttribute('title') || id);
         const isInsideDialog = !!el.closest('.mud-dialog[role="dialog"]');
-        const isSave = A.classifyRisk(label, el.tagName === 'A' ? 'link' : 'button') === 'save';
+        const isSave = A.classifyRisk(label, el.tagName === 'A' ? 'link' : 'button', A.isFormOpen(A.getActiveRoot())) === 'save';
         A.spotlightElement(el);
         el.click();
         if (isInsideDialog && isSave) {

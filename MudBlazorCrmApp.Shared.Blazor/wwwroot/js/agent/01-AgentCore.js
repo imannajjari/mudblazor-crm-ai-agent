@@ -65,8 +65,19 @@
     }
 
     // The map is rebuilt by every snapshot, so an id in it is the one the model was shown.
+    // A Persian label keeps its half-spaces (ZWNJ) and spaces in the id the model sees, but the model
+    // often writes the id again without them; the second lookup ignores those characters.
+    const idKey = s => String(s).replace(/[\u200c\s_]/g, '').toLowerCase();
     function resolveElement(id) {
-        const el = state.elementMap.get(id);
+        let el = state.elementMap.get(id);
+        if (!el) {
+            const key = idKey(id);
+            const matches = [];
+            for (const [shown, candidate] of state.elementMap) {
+                if (idKey(shown) === key) matches.push(candidate);
+            }
+            if (matches.length === 1) el = matches[0];
+        }
         return el && document.contains(el) ? el : null;
     }
 

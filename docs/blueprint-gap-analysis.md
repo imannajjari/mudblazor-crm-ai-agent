@@ -190,3 +190,38 @@
 | **پرامپت، Help و هزینه** | بازنویسی و تکمیل `AgentPrompts.MainSystemPrompt`؛ جمع‌آوری مصرف جانبی با `AgentUsageCounter`؛ چانک‌سازی H2/H3 راهنما (`SectionParser`, `HelpSection`, `AgentHelpService.GetPage`) با محافظ code-fence و بازنویسی دقیق بخش ۱۵ `crm-guide.md`؛ فعال‌سازی `FastModel`، `VisionModel`، `MaxStepsPerDay` و `HistoryDays`؛ پشتیبانی `BuildInitialContextAsync` در گفتگوهای چندمرحله‌ای | جدول و کش قیمت‌گذاری چندنرخی `AgentModelPrice`؛ رتبه‌بندی BM25 در `AgentHelpService` و `HelpSessionStore`؛ سوئیت کامل Playwright `AGENT_ASK` |
 
 *وضعیت تست واحد پس از PR #1: **۶۷/۶۷ پاس (`dotnet test`)**.*
+
+
+---
+
+## Status block — 2026-12-01 (plan: `PLAN-blueprint-alignment-2026-12-01.md`)
+
+The findings above are unchanged. Status checked on 2026-12-01 (phase 0):
+
+- `dotnet test`: 279 passed, 0 failed, 0 skipped (the 2026-11-27 baseline was 67).
+- Still open from the audit: `AddAgentKnowledge` migration snapshot (empty `BuildTargetModel`, no `AgentKnowledge` in the model snapshot, warning still suppressed); phase 1 items 1.1-1.12 and phase 2 items 2.1-2.11 of the plan are not yet re-verified one by one.
+- Decisions: D-P1 static `AgentModelPrice` kept; D-P2 phases 1-2 first; D-P4 current uncommitted work goes in one separate commit after review; D-P3 (demo-scope list) pending.
+
+### Phase 1-2 re-verification (2026-12-01, by reading code; tests run in a copy of the tree; final count 294 passed)
+
+Already fixed in the code (the audit text above is out of date): 1.1 search fields (new test `EveryDataSourceSearchField_ExistsAsAStringPropertyOnItsEntity`), 1.2 update caption in the risk map, 1.5 `LookupTerm` (both languages), 1.6 `captureVisibleText` (tree walker, no clone), 1.7 `set_field` marks dirty only when ok, 1.8 password hidden in snapshot, ledger and read-back, 1.9 schema/handler drift (new tests `AgentSchemaParameterContractTests`: every schema parameter is named in handler code, every handler argument is declared in a schema), 1.10 Enter during upload, 1.11 model snapshot has `AgentKnowledge` and `dotnet ef migrations has-pending-model-changes` is clean; 2.4 widget route check, 2.9 loopback timeout and `ResponseHeadersRead`.
+
+Changed in this pass (uncommitted): 1.3 `Editable="true"` on the four date pickers (`Reports.razor`, `ListAuditLog.razor`); 1.11 warning suppression removed from `Program.cs`; 1.12 raw `ex.Message` no longer returned to the model (`AgentUiToolDispatcher`, `AgentHelpService`); 2.10 anonymous `GET api/agent/status` returns only the enabled flag (test added). In the committed work: the `isFormOpen` guard of the Add button was tightened after review (dialog, form, checkbox or file input all count as an open form).
+
+Not done, needs a decision or live check: 1.4 autocomplete (live check), `AddAgentKnowledge.Designer.cs` `BuildTargetModel` is still empty (harmless at runtime, later migrations changed the model, so it cannot be rebuilt faithfully); 2.1-2.3, 2.5-2.8, 2.11 not re-verified one by one; live checks on `localhost:5025` not run (a dev server owned by another process holds the build output, so I built and tested in a copy under the temp folder).
+
+Review findings accepted, not fixed: the new add-page `MarkJustSavedNewRecord` arm can block a legitimate second Add click (fails toward blocking); `set_field` on a multi-select that already holds the value toggles it off while reporting ok; `openCombo` reads any open popover, not only the field's own.
+### Phase 2 follow-up (2026-12-01)
+
+Tests added and green (294 total): 2.1 knowledge guard rejects an instruction in `Topic`, zero-width-split words, upper case and Persian wording (already worked, now pinned); 2.11 repeat guard (same error with changed arguments, `ask_help` cap, name-search cap).
+
+Open, needs a design decision and is not done: 2.5 `isTrusted` for a mode change (a Blazor `@onclick` event carries no trust flag, so it needs a JS-side check); 2.7 server-computed model-call and cost counters (the step API is stateless and trusts `ModelCallsSoFar` / `CostSoFarUsd` from the client). Not re-verified: 2.2, 2.3, 2.6, 2.8. Phases 3-6 not started.
+
+### Decisions and live check (2026-12-01, later)
+
+- 2.5 (decision: JS check): a synthetic event (`isTrusted === false`) on the agent mode picker is dropped in `02-AgentRisk.js` before Blazor sees it. The hidden native `<select data-testid="agent-mode">` is left as it is because the e2e suite drives it and the driver never targets elements inside the panel. Verified live: `el.click()` and a dispatched `MouseEvent` do not open the picker; a real click does.
+- 2.7 (decision: server tally): `AgentTaskBudgetTracker` keeps model calls and cost per task (user, chat, goal) on the server; `AgentService` uses the larger of the client's and the server's counters. The first step of a task (no assistant reply after the goal message) starts a new tally. State is in memory (reset on restart, single instance).
+- D-P3: no change to the demo-scope list in `CLAUDE.md`; neither item adds an accepted gap.
+- Live check on `localhost:5025` (fresh database, `adminuser@example.com`, model server 192.168.1.31): the app starts without the migration-warning suppression. On `/customer` the list "افزودن" button is `read`; inside the add dialog it is `save`. The grid header button "Add filter" was classified `save` (fixed in this pass: `read`). An agent run in Manual mode opened the add dialog without a permission prompt; the model answered about one call per minute, so the run was stopped before the save step and the save prompt itself was not observed live.
+
+Residual gaps (review, accepted for the demo): a client that deliberately sends a fake first step, a changed goal text or a new chat key starts a fresh server tally, so the real hard limit against a modified client is the daily step quota (MaxStepsPerDay); the tally expires after 30 idle minutes; the hidden native mode <select> still accepts a scripted change event (the e2e suite drives it). The Persian grid label is covered by the same read rule as Add filter.

@@ -11,7 +11,7 @@ const source = readFileSync(
 );
 const agent: Record<string, any> = { cleanText: (s: string) => String(s ?? '').replace(/\s+/g, ' ').trim() };
 new Function('window', 'console', source)({ __agent: agent }, console);
-const classify = (label: string, kind?: string): string => agent.classifyRisk(label, kind);
+const classify = (label: string, kind?: string, formOpen?: boolean): string => agent.classifyRisk(label, kind, formOpen);
 
 test('delete and confirm words keep their risk', () => {
   assert.equal(classify('Delete'), 'destructive');
@@ -30,6 +30,15 @@ test('anything that sends or moves data out of the CRM is outbound, never silent
 test('save words are unchanged', () => {
   for (const label of ['Save', 'Add Customer', 'Update Close Date', 'OK', 'ذخیره', 'افزودن'])
     assert.equal(classify(label), 'save', label);
+});
+
+test('an Add button on a list only opens a form (read); inside an open form it saves', () => {
+  for (const label of ['Add', 'New', 'افزودن', 'جدید'])
+    assert.equal(classify(label, 'button', false), 'read', label);
+  for (const label of ['Add', 'افزودن'])
+    assert.equal(classify(label, 'button', true), 'save', label);
+  assert.equal(classify('افزودن'), 'save');
+  assert.equal(classify('Add Customer', 'button', false), 'save');
 });
 
 test('exact dismiss labels are read, but Close/Cancel + an object changes a record', () => {
@@ -87,4 +96,19 @@ test('unknown buttons fail closed (ask) while unknown links are plain navigation
   assert.equal(classify('Acme Corp', 'link'), 'read');
   assert.equal(classify('Send Report', 'link'), 'outbound');
   assert.equal(classify('Delete', 'link'), 'destructive');
+});
+
+test('only a trusted event may operate the mode picker', () => {
+  const inPicker = { closest: (sel: string) => (sel.includes('.agent-mode__menu') ? {} : null) };
+  const elsewhere = { closest: () => null };
+  assert.equal(agent.shouldDropModePickerEvent({ isTrusted: false, target: inPicker }), true);
+  assert.equal(agent.shouldDropModePickerEvent({ isTrusted: true, target: inPicker }), false);
+  assert.equal(agent.shouldDropModePickerEvent({ isTrusted: false, target: elsewhere }), false);
+  assert.equal(agent.shouldDropModePickerEvent(undefined), false);
+});
+
+test('the grid header "Add filter" only opens a filter row (read)', () => {
+  assert.equal(classify('Add filter', 'button'), 'read');
+  assert.equal(classify('Add filter', 'button', true), 'read');
+  assert.equal(classify('Add', 'button', true), 'save');
 });
