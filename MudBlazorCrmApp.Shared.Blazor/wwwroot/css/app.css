@@ -7,7 +7,10 @@
 }
 
 html, body {
-    font-family: 'Vazirmatn', 'Tahoma', 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-family: 'Vazirmatn', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
 }
 
 /* =================================================================== */
@@ -442,4 +445,38 @@ html, body {
 .mud-button-root {
     border-radius: 10px;
     letter-spacing: 0;
+}
+
+.mud-dialog {
+    border-radius: 16px !important;
+}
+
+.mud-navmenu .mud-nav-link {
+    border-radius: 10px;
+    margin: 2px 8px;
+    width: calc(100% - 16px);
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.mud-navmenu .mud-nav-link.active:not(.mud-nav-link-disabled) {
+    font-weight: 600;
+    background-color: color-mix(in srgb, var(--mud-palette-primary) 12%, transparent);
+}
+
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.35);
+    border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.55);
 }

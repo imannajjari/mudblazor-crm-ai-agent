@@ -665,10 +665,25 @@ public class AppText
         ["ABOUT_MODE_AUTO_DESC"] = ("مراحل چندگام را به‌صورت خودکار اجرا می‌کند و هم‌زمان توسط گاردهای ایمنی محافظت می‌شود.", "Executes multi-step workflows autonomously while protected by built-in safety guards."),
 
         ["ABOUT_TRY_TITLE"] = ("نمونه دستورهایی که می‌توانید همین الان امتحان کنید", "Example Prompts You Can Try Right Now"),
-        ["ABOUT_TRY_1"] = ("«تعداد کل مشتریان و فروش‌های این ماه چقدره؟ یه نمودار هم نشون بده.»", "\"How many customers and sales do we have? Show me a chart too.\""),
-        ["ABOUT_TRY_2"] = ("«من رو ببر به صفحه فرصت‌های فروش و بر اساس مبلغ مرتب کن.»", "\"Take me to the Opportunities page and sort by amount.\""),
-        ["ABOUT_TRY_3"] = ("«فایل اکسل پیوست‌شده رو بررسی کن و خلاصه‌اش رو بگو.»", "\"Analyze the attached Excel file and summarize the key numbers.\""),
-        ["ABOUT_TRY_4"] = ("«چطور می‌تونم یک سرنخ جدید ثبت کنم و به فرصت تبدیلش کنم؟»", "\"How do I create a new lead and convert it into an opportunity?\""),
+        ["ABOUT_TRY_SUBTITLE"] = ("روی هر دستور کلیک کنید تا مستقیماً در کادر دستیار هوشمند قرار بگیرد و آماده اجرا شود.", "Click any prompt below to load it directly into the AI Assistant composer."),
+        ["ABOUT_TRY_CLICK_HINT"] = ("ارسال به دستیار", "Send to Assistant"),
+        ["ABOUT_TRY_NEED_LOGIN"] = ("برای استفاده از دستیار هوشمند ابتدا وارد حساب کاربری خود شوید.", "Please sign in first to use the AI Assistant."),
+        ["ABOUT_TRY_1"] = ("تعداد کل مشتریان و فروش‌های این ماه چقدره؟ یه نمودار هم نشون بده.", "How many customers and sales do we have? Show me a chart too."),
+        ["ABOUT_TRY_2"] = ("من رو ببر به صفحه فرصت‌های فروش و بر اساس مبلغ مرتب کن.", "Take me to the Opportunities page and sort by amount."),
+        ["ABOUT_TRY_3"] = ("فایل اکسل پیوست‌شده رو بررسی کن و خلاصه‌اش رو بگو.", "Analyze the attached Excel file and summarize the key numbers."),
+        ["ABOUT_TRY_4"] = ("چطور می‌تونم یک سرنخ جدید ثبت کنم و به فرصت تبدیلش کنم؟", "How do I create a new lead and convert it into an opportunity?"),
+        ["ABOUT_TRY_5"] = ("خلاصه وضعیت پایپ‌لاین فروش رو به تفکیک مرحله بگو و کارت KPI بساز.", "Summarize our sales pipeline by stage and show KPI cards."),
+        ["ABOUT_TRY_6"] = ("تیکت‌های پشتیبانی باز با اولویت بالا یا بحرانی رو پیدا کن و فهرست کن.", "Find and list all open support cases with High or Critical priority."),
+        ["ABOUT_TRY_7"] = ("وظایف معوق امروز چیا هستن؟ برام لیستشون کن.", "What overdue tasks do we have today? List them for me."),
+        ["ABOUT_TRY_8"] = ("فرم ثبت مشتری جدید رو باز کن و اطلاعات یک شرکت نمونه رو توش پر کن.", "Open the Add Customer form and fill in a sample company record."),
+        ["ABOUT_TRY_9"] = ("روند فروش چند ماه اخیر رو به صورت نمودار خطی رسم کن.", "Plot our recent monthly sales trend as a line chart."),
+        ["ABOUT_TRY_10"] = ("به خاطر بسپار که گزارش‌های فروش رو همیشه با جزئیات مبلغ و نام مشتری نمایش بدی.", "Remember to always include deal amounts and customer names in sales reports."),
+
+        // Themes Drawer
+        ["THEME_MODE"] = ("حالت نمایش", "Appearance"),
+        ["THEME_LIGHT"] = ("روشن", "Light"),
+        ["THEME_DARK"] = ("تیره", "Dark"),
+        ["THEME_COLOR"] = ("رنگ اصلی", "Accent Color"),
     };
 
     public string this[string key] => Get(key);
