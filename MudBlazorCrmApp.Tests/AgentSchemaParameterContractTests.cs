@@ -32,7 +32,7 @@ public sealed class AgentSchemaParameterContractTests
     {
         var root = RepoRoot().FullName;
         return string.Concat(relativeDirs
-            .SelectMany(d => Directory.GetFiles(Path.Combine(root, d), "*.cs", SearchOption.TopDirectoryOnly))
+            .SelectMany(d => Directory.GetFiles(Path.Combine(root, d), "*.cs", SearchOption.AllDirectories))
             .Where(f => !f.EndsWith("AgentToolSchemas.cs", StringComparison.Ordinal))
             .Select(File.ReadAllText));
     }
@@ -46,11 +46,11 @@ public sealed class AgentSchemaParameterContractTests
 
         var orphans = SchemaParameters()
             .SelectMany(kv => kv.Value.Select(p => (Tool: kv.Key, Param: p)))
-            .Where(x => !Regex.IsMatch(sources, $"(?:Get\\w*|TryGetProperty|GetProperty)\\(\\s*(?:args\\s*,\\s*)?\"{Regex.Escape(x.Param)}\""))
+            .Where(x => !Regex.IsMatch(sources, $"(?:Get\\w*|TryGetProperty|GetProperty|TryRead\\w*)\\(\\s*(?:args\\s*,\\s*)?\"{Regex.Escape(x.Param)}\""))
             .Select(x => $"{x.Tool}.{x.Param}")
             .ToList();
 
-        Assert.True(orphans.Count == 0, "Schema parameters no handler reads (Get*/TryGetProperty with the literal name): " + string.Join(", ", orphans));
+        Assert.True(orphans.Count == 0, "Schema parameters no handler reads (Get*/TryGetProperty/TryRead* with the literal name): " + string.Join(", ", orphans));
     }
 
     [Fact]
