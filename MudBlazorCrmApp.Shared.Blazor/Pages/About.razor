@@ -122,7 +122,7 @@
                 {
                     <MudItem xs="12" sm="6" md="4">
                         <MudCard Outlined="true" Class="about-feature-card rounded-xl h-100">
-                            <MudCardContent Class="pa-5">
+                            <MudCardContent Class="pa-5 d-flex flex-column align-start h-100">
                                 <div class="about-icon-badge mb-4" style="@($"background: {item.BgColor}; color: {item.FgColor};")">
                                     <MudIcon Icon="@item.Icon" Size="Size.Medium" />
                                 </div>
@@ -151,7 +151,7 @@
                 @foreach (var cap in AgentCapabilities)
                 {
                     <MudItem xs="12" sm="6" md="4">
-                        <MudPaper Elevation="0" Outlined="true" Class="about-feature-card pa-5 rounded-xl h-100">
+                        <MudPaper Elevation="0" Outlined="true" Class="about-feature-card pa-5 rounded-xl d-flex flex-column align-start h-100">
                             <div class="about-icon-badge mb-4" style="@($"background: {cap.BgColor}; color: {cap.FgColor};")">
                                 <MudIcon Icon="@cap.Icon" Size="Size.Medium" />
                             </div>
@@ -316,9 +316,10 @@
         width: 48px;
         height: 48px;
         border-radius: 14px;
-        display: inline-flex;
+        display: flex;
         align-items: center;
         justify-content: center;
+        flex-shrink: 0;
     }
 
     .about-agent-section {
