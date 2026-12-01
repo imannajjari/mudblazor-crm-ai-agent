@@ -408,6 +408,7 @@ public sealed class AgentClientService(
                 }));
             }
 
+            AgentClientTranscriptHelper.PruneOldToolSnapshots(messages, logger);
             var stepRes = await _stepApi.PostStepAsync(messages, run, ct);
             if (stepRes == null)
             {
@@ -586,7 +587,8 @@ public sealed class AgentClientService(
             _lastLedger.AddRange(ledger.Distinct(StringComparer.Ordinal));
             messages.Add(AgentClientTranscriptHelper.SerializeToolResult(call.Id, resJson));
 
-            if (isFinish && allowLearningNudge && tracker.ShouldNudgeLearning())
+            // A task that saved a record must end at the first finish: the nudge costs another full model call.
+            if (isFinish && allowLearningNudge && !toolDispatcher.SavedThisTask && tracker.ShouldNudgeLearning())
             {
                 // One-shot learning nudge: a long task that never touched remember/correct_fact
                 // gets one chance to record a lesson; the next finish is accepted unconditionally.
