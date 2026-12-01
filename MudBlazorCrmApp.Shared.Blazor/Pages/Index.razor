@@ -167,22 +167,28 @@
                     <MudText Typo="Typo.h5" Class="font-weight-bold mb-4">@L["HOME_HOW_TITLE"]</MudText>
                     <MudGrid Spacing="3">
                         <MudItem xs="12" md="4">
-                            <MudPaper Outlined="true" Class="pa-5 rounded-xl h-100">
-                                <MudIcon Icon="@Icons.Material.Filled.Login" Color="Color.Primary" Size="Size.Large" Class="mb-3" />
+                            <MudPaper Outlined="true" Class="home-aligned-card pa-5 rounded-xl d-flex flex-column align-start h-100">
+                                <div class="home-icon-badge mb-3" style="background: rgba(89, 74, 226, 0.12); color: #594ae2;">
+                                    <MudIcon Icon="@Icons.Material.Filled.Login" Size="Size.Medium" />
+                                </div>
                                 <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-2">@L["HOME_HOW_1_TITLE"]</MudText>
                                 <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["HOME_HOW_1_DESC"]</MudText>
                             </MudPaper>
                         </MudItem>
                         <MudItem xs="12" md="4">
-                            <MudPaper Outlined="true" Class="pa-5 rounded-xl h-100">
-                                <MudIcon Icon="@Icons.Material.Filled.Explore" Color="Color.Info" Size="Size.Large" Class="mb-3" />
+                            <MudPaper Outlined="true" Class="home-aligned-card pa-5 rounded-xl d-flex flex-column align-start h-100">
+                                <div class="home-icon-badge mb-3" style="background: rgba(14, 165, 233, 0.12); color: #0284c7;">
+                                    <MudIcon Icon="@Icons.Material.Filled.Explore" Size="Size.Medium" />
+                                </div>
                                 <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-2">@L["HOME_HOW_2_TITLE"]</MudText>
                                 <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["HOME_HOW_2_DESC"]</MudText>
                             </MudPaper>
                         </MudItem>
                         <MudItem xs="12" md="4">
-                            <MudPaper Outlined="true" Class="pa-5 rounded-xl h-100">
-                                <MudIcon Icon="@Icons.Material.Filled.SmartToy" Color="Color.Success" Size="Size.Large" Class="mb-3" />
+                            <MudPaper Outlined="true" Class="home-aligned-card pa-5 rounded-xl d-flex flex-column align-start h-100">
+                                <div class="home-icon-badge mb-3" style="background: rgba(16, 185, 129, 0.12); color: #059669;">
+                                    <MudIcon Icon="@Icons.Material.Filled.SmartToy" Size="Size.Medium" />
+                                </div>
                                 <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-2">@L["HOME_HOW_3_TITLE"]</MudText>
                                 <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["HOME_HOW_3_DESC"]</MudText>
                             </MudPaper>
@@ -190,48 +196,182 @@
                     </MudGrid>
                 </div>
 
+                @* AI Agent Showcase with Examples & Visual Mockups *@
+                <MudPaper Outlined="true" Class="pa-5 pa-md-7 mb-6 rounded-xl">
+                    <div class="mb-5">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-1">
+                            <MudIcon Icon="@Icons.Material.Filled.Psychology" Color="Color.Primary" />
+                            <MudText Typo="Typo.h5" Class="font-weight-bold">@L["HOME_AGENT_SHOWCASE_TITLE"]</MudText>
+                        </MudStack>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">@L["HOME_AGENT_SHOWCASE_SUBTITLE"]</MudText>
+                    </div>
+
+                    <MudGrid Spacing="3">
+                        @* Showcase 1: Charts & KPIs *@
+                        <MudItem xs="12" md="6">
+                            <MudPaper Outlined="true" Class="home-showcase-card pa-5 rounded-xl d-flex flex-column justify-space-between h-100">
+                                <div>
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Filled" Class="mb-3">@L["HOME_EX_1_BADGE"]</MudChip>
+                                    <MudText Typo="Typo.h6" Class="font-weight-bold mb-2">@L["HOME_EX_1_TITLE"]</MudText>
+                                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4" Style="line-height: 1.75;">@L["HOME_EX_1_DESC"]</MudText>
+                                </div>
+                                <div class="home-mockup pa-4 rounded-lg">
+                                    <div class="home-mockup-prompt mb-3">
+                                        <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Primary" />
+                                        <span>@L["HOME_EX_1_PROMPT"]</span>
+                                    </div>
+                                    <div class="home-mockup-visual">
+                                        <div class="d-flex justify-space-between align-center mb-2">
+                                            <span class="home-mockup-reply">@L["HOME_EX_1_REPLY"]</span>
+                                            <span class="home-kpi-pill">$48.2K</span>
+                                        </div>
+                                        <div class="home-mini-bars" aria-hidden="true">
+                                            <div class="home-mini-bar" style="height: 42%;"></div>
+                                            <div class="home-mini-bar" style="height: 68%;"></div>
+                                            <div class="home-mini-bar" style="height: 55%;"></div>
+                                            <div class="home-mini-bar" style="height: 92%;"></div>
+                                            <div class="home-mini-bar" style="height: 76%;"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </MudPaper>
+                        </MudItem>
+
+                        @* Showcase 2: UI Automation *@
+                        <MudItem xs="12" md="6">
+                            <MudPaper Outlined="true" Class="home-showcase-card pa-5 rounded-xl d-flex flex-column justify-space-between h-100">
+                                <div>
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled" Class="mb-3">@L["HOME_EX_2_BADGE"]</MudChip>
+                                    <MudText Typo="Typo.h6" Class="font-weight-bold mb-2">@L["HOME_EX_2_TITLE"]</MudText>
+                                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4" Style="line-height: 1.75;">@L["HOME_EX_2_DESC"]</MudText>
+                                </div>
+                                <div class="home-mockup pa-4 rounded-lg">
+                                    <div class="home-mockup-prompt mb-3">
+                                        <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Primary" />
+                                        <span>@L["HOME_EX_2_PROMPT"]</span>
+                                    </div>
+                                    <div class="home-mockup-visual">
+                                        <div class="home-step-list">
+                                            <div class="home-step-item">
+                                                <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" Color="Color.Success" />
+                                                <span>/opportunity</span>
+                                            </div>
+                                            <div class="home-step-item">
+                                                <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" Color="Color.Success" />
+                                                <span>@L["HOME_EX_2_REPLY"]</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </MudPaper>
+                        </MudItem>
+
+                        @* Showcase 3: File & Excel Analysis *@
+                        <MudItem xs="12" md="6">
+                            <MudPaper Outlined="true" Class="home-showcase-card pa-5 rounded-xl d-flex flex-column justify-space-between h-100">
+                                <div>
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled" Class="mb-3">@L["HOME_EX_3_BADGE"]</MudChip>
+                                    <MudText Typo="Typo.h6" Class="font-weight-bold mb-2">@L["HOME_EX_3_TITLE"]</MudText>
+                                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4" Style="line-height: 1.75;">@L["HOME_EX_3_DESC"]</MudText>
+                                </div>
+                                <div class="home-mockup pa-4 rounded-lg">
+                                    <div class="home-mockup-prompt mb-3">
+                                        <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Primary" />
+                                        <span>@L["HOME_EX_3_PROMPT"]</span>
+                                    </div>
+                                    <div class="home-mockup-visual">
+                                        <div class="d-flex align-center gap-2 mb-2">
+                                            <span class="home-file-chip" dir="ltr">
+                                                <MudIcon Icon="@Icons.Material.Filled.TableChart" Size="Size.Small" Color="Color.Success" />
+                                                <span>sales-q4.xlsx</span>
+                                            </span>
+                                        </div>
+                                        <div class="home-mockup-reply">@L["HOME_EX_3_REPLY"]</div>
+                                    </div>
+                                </div>
+                            </MudPaper>
+                        </MudItem>
+
+                        @* Showcase 4: Safety & Approval *@
+                        <MudItem xs="12" md="6">
+                            <MudPaper Outlined="true" Class="home-showcase-card pa-5 rounded-xl d-flex flex-column justify-space-between h-100">
+                                <div>
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Filled" Class="mb-3">@L["HOME_EX_4_BADGE"]</MudChip>
+                                    <MudText Typo="Typo.h6" Class="font-weight-bold mb-2">@L["HOME_EX_4_TITLE"]</MudText>
+                                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4" Style="line-height: 1.75;">@L["HOME_EX_4_DESC"]</MudText>
+                                </div>
+                                <div class="home-mockup pa-4 rounded-lg">
+                                    <div class="home-mockup-prompt mb-3">
+                                        <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Primary" />
+                                        <span>@L["HOME_EX_4_PROMPT"]</span>
+                                    </div>
+                                    <div class="home-mockup-visual">
+                                        <div class="home-mockup-reply mb-2">@L["HOME_EX_4_REPLY"]</div>
+                                        <div class="d-flex flex-wrap gap-2">
+                                            <span class="home-perm-btn home-perm-btn--ok">@L["AGENT_PERM_ALLOW_ONCE"]</span>
+                                            <span class="home-perm-btn home-perm-btn--deny">@L["AGENT_PERM_DENY"]</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </MudPaper>
+                        </MudItem>
+                    </MudGrid>
+                </MudPaper>
+
                 @* Key Features *@
                 <div class="mb-6">
                     <MudText Typo="Typo.h5" Class="font-weight-bold mb-4">@L["HOME_KEY_FEATURES"]</MudText>
                     <MudGrid Spacing="3">
                         <MudItem xs="12" sm="6" md="4">
-                            <MudPaper Outlined="true" Class="pa-5 rounded-xl h-100">
-                                <MudIcon Icon="@Icons.Material.Filled.People" Size="Size.Large" Color="Color.Primary" Class="mb-3" />
+                            <MudPaper Outlined="true" Class="home-aligned-card pa-5 rounded-xl d-flex flex-column align-start h-100">
+                                <div class="home-icon-badge mb-3" style="background: rgba(89, 74, 226, 0.12); color: #594ae2;">
+                                    <MudIcon Icon="@Icons.Material.Filled.People" Size="Size.Medium" />
+                                </div>
                                 <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-2">@L["HOME_FEAT_CUSTOMERS_TITLE"]</MudText>
                                 <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["HOME_FEAT_CUSTOMERS_DESC"]</MudText>
                             </MudPaper>
                         </MudItem>
                         <MudItem xs="12" sm="6" md="4">
-                            <MudPaper Outlined="true" Class="pa-5 rounded-xl h-100">
-                                <MudIcon Icon="@Icons.Material.Filled.TrendingUp" Size="Size.Large" Color="Color.Success" Class="mb-3" />
+                            <MudPaper Outlined="true" Class="home-aligned-card pa-5 rounded-xl d-flex flex-column align-start h-100">
+                                <div class="home-icon-badge mb-3" style="background: rgba(16, 185, 129, 0.12); color: #059669;">
+                                    <MudIcon Icon="@Icons.Material.Filled.TrendingUp" Size="Size.Medium" />
+                                </div>
                                 <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-2">@L["RPT_SALES_PIPELINE"]</MudText>
                                 <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["HOME_FEAT_PIPELINE_DESC"]</MudText>
                             </MudPaper>
                         </MudItem>
                         <MudItem xs="12" sm="6" md="4">
-                            <MudPaper Outlined="true" Class="pa-5 rounded-xl h-100">
-                                <MudIcon Icon="@Icons.Material.Filled.SupportAgent" Size="Size.Large" Color="Color.Warning" Class="mb-3" />
+                            <MudPaper Outlined="true" Class="home-aligned-card pa-5 rounded-xl d-flex flex-column align-start h-100">
+                                <div class="home-icon-badge mb-3" style="background: rgba(245, 158, 11, 0.14); color: #d97706;">
+                                    <MudIcon Icon="@Icons.Material.Filled.SupportAgent" Size="Size.Medium" />
+                                </div>
                                 <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-2">@L["ENT_SUPPORT_CASES"]</MudText>
                                 <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["HOME_FEAT_SUPPORT_DESC"]</MudText>
                             </MudPaper>
                         </MudItem>
                         <MudItem xs="12" sm="6" md="4">
-                            <MudPaper Outlined="true" Class="pa-5 rounded-xl h-100">
-                                <MudIcon Icon="@Icons.Material.Filled.Dashboard" Size="Size.Large" Color="Color.Info" Class="mb-3" />
+                            <MudPaper Outlined="true" Class="home-aligned-card pa-5 rounded-xl d-flex flex-column align-start h-100">
+                                <div class="home-icon-badge mb-3" style="background: rgba(14, 165, 233, 0.12); color: #0284c7;">
+                                    <MudIcon Icon="@Icons.Material.Filled.Dashboard" Size="Size.Medium" />
+                                </div>
                                 <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-2">@L["HOME_FEAT_DASHBOARD_TITLE"]</MudText>
                                 <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["HOME_FEAT_DASHBOARD_DESC"]</MudText>
                             </MudPaper>
                         </MudItem>
                         <MudItem xs="12" sm="6" md="4">
-                            <MudPaper Outlined="true" Class="pa-5 rounded-xl h-100">
-                                <MudIcon Icon="@Icons.Material.Filled.ViewKanban" Size="Size.Large" Color="Color.Secondary" Class="mb-3" />
+                            <MudPaper Outlined="true" Class="home-aligned-card pa-5 rounded-xl d-flex flex-column align-start h-100">
+                                <div class="home-icon-badge mb-3" style="background: rgba(124, 58, 237, 0.12); color: #7c3aed;">
+                                    <MudIcon Icon="@Icons.Material.Filled.ViewKanban" Size="Size.Medium" />
+                                </div>
                                 <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-2">@L["NAV_KANBAN_BOARD"]</MudText>
                                 <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["HOME_FEAT_KANBAN_DESC"]</MudText>
                             </MudPaper>
                         </MudItem>
                         <MudItem xs="12" sm="6" md="4">
-                            <MudPaper Outlined="true" Class="pa-5 rounded-xl h-100">
-                                <MudIcon Icon="@Icons.Material.Filled.Psychology" Size="Size.Large" Color="Color.Primary" Class="mb-3" />
+                            <MudPaper Outlined="true" Class="home-aligned-card pa-5 rounded-xl d-flex flex-column align-start h-100">
+                                <div class="home-icon-badge mb-3" style="background: rgba(236, 72, 153, 0.12); color: #db2777;">
+                                    <MudIcon Icon="@Icons.Material.Filled.Psychology" Size="Size.Medium" />
+                                </div>
                                 <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-2">@L["HOME_AI_CARD_TITLE"]</MudText>
                                 <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["HOME_AI_CARD_DESC"]</MudText>
                             </MudPaper>
@@ -265,6 +405,28 @@
                 box-shadow: 0 18px 42px color-mix(in srgb, var(--mud-palette-primary) 35%, transparent);
             }
 
+            .home-aligned-card,
+            .home-showcase-card {
+                text-align: start;
+                transition: transform 0.2s ease, box-shadow 0.2s ease;
+            }
+
+            .home-aligned-card:hover,
+            .home-showcase-card:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+            }
+
+            .home-icon-badge {
+                width: 46px;
+                height: 46px;
+                border-radius: 12px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+            }
+
             .home-demo-card--admin {
                 border-top: 3px solid var(--mud-palette-primary);
             }
@@ -283,6 +445,96 @@
                 font-size: 0.82rem;
                 font-weight: 600;
                 color: var(--mud-palette-text-primary);
+            }
+
+            .home-mockup {
+                background: var(--mud-palette-background);
+                border: 1px solid var(--mud-palette-lines-default);
+            }
+
+            .home-mockup-prompt {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                font-size: 0.82rem;
+                font-weight: 600;
+                color: var(--mud-palette-text-primary);
+                padding-bottom: 8px;
+                border-bottom: 1px dashed var(--mud-palette-lines-default);
+            }
+
+            .home-mockup-reply {
+                font-size: 0.78rem;
+                color: var(--mud-palette-text-secondary);
+            }
+
+            .home-kpi-pill {
+                font-size: 0.78rem;
+                font-weight: 700;
+                padding: 2px 10px;
+                border-radius: 999px;
+                background: color-mix(in srgb, var(--mud-palette-success) 16%, transparent);
+                color: var(--mud-palette-success);
+            }
+
+            .home-mini-bars {
+                display: flex;
+                align-items: flex-end;
+                gap: 8px;
+                height: 54px;
+                padding-top: 6px;
+            }
+
+            .home-mini-bar {
+                flex: 1;
+                border-radius: 6px 6px 2px 2px;
+                background: linear-gradient(180deg, var(--mud-palette-primary), color-mix(in srgb, var(--mud-palette-primary) 45%, transparent));
+            }
+
+            .home-step-list {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                font-size: 0.78rem;
+                color: var(--mud-palette-text-secondary);
+            }
+
+            .home-step-item {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+            }
+
+            .home-file-chip {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding: 4px 10px;
+                border-radius: 8px;
+                font-size: 0.76rem;
+                font-weight: 600;
+                background: var(--mud-palette-surface);
+                border: 1px solid var(--mud-palette-lines-default);
+            }
+
+            .home-perm-btn {
+                display: inline-flex;
+                align-items: center;
+                padding: 4px 12px;
+                border-radius: 8px;
+                font-size: 0.75rem;
+                font-weight: 600;
+            }
+
+            .home-perm-btn--ok {
+                background: var(--mud-palette-primary);
+                color: #fff;
+            }
+
+            .home-perm-btn--deny {
+                background: var(--mud-palette-surface);
+                border: 1px solid var(--mud-palette-lines-default);
+                color: var(--mud-palette-text-secondary);
             }
         </style>
     </NotAuthorized>
