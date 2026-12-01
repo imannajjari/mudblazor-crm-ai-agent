@@ -67,6 +67,7 @@ public class AppText
         ["ACTION_CANCEL"] = ("انصراف", "Cancel"),
         ["ACTION_EXPORT"] = ("خروجی CSV", "Export"),
         ["ACTION_SEARCH"] = ("جستجو", "Search"),
+        ["ACTION_SEND"] = ("ارسال", "Send"),
 
         // Agent Panel (AGENT_*)
         ["AGENT_TITLE"] = ("دستیار هوشمند", "AI Assistant"),
@@ -609,6 +610,9 @@ public class AppText
 
         // About Page
         ["ABOUT_PAGE_TITLE"] = ("درباره برنامه و دستیار هوشمند", "About the App & AI Agent"),
+        ["ABOUT_PILL_KPI"] = ("شاخص‌ها و نمودارها", "KPI & Charts"),
+        ["ABOUT_PILL_UI"] = ("خودکارسازی رابط کاربری", "UI Automation"),
+        ["ABOUT_PILL_GUARD"] = ("نگهبان ایمنی", "Safe Guard"),
         ["ABOUT_HERO_BADGE"] = ("پلتفرم هوشمند مدیریت ارتباط با مشتری", "AI-Powered CRM Platform"),
         ["ABOUT_HERO_TITLE"] = ("مدیریت یکپارچه مشتریان همراه با دستیار هوشمند", "Unified Customer Management with an Intelligent AI Agent"),
         ["ABOUT_HERO_DESC"] = ("این برنامه یک سیستم جامع مدیریت ارتباط با مشتری (CRM) است که با ترکیب رابط کاربری مدرن، گزارش‌گیری لحظه‌ای و یک ایجنت هوش مصنوعی همه‌کاره، کارهای روزمره فروش، پشتیبانی و مدیریت داده را سریع‌تر و دقیق‌تر می‌کند.", "A comprehensive Customer Relationship Management (CRM) platform combining a modern interface, real-time analytics, and an integrated AI Agent to accelerate sales, support, and daily data workflows."),
