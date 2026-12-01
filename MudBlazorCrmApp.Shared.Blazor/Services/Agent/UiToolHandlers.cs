@@ -499,6 +499,15 @@ public sealed class ClearFiltersHandler : IUiToolHandler
     public async Task<UiToolResult> ExecuteAsync(JsonElement args, UiToolContext ctx, CancellationToken ct)
     {
         var restore = args.TryGetProperty("restore", out var rEl) && rEl.ValueKind == JsonValueKind.True;
+        if (!restore)
+        {
+            // Clearing rewrites the user's saved list filters, so it needs the same light permission as other state changes.
+            var (route, inDialog) = ctx.Host.ReadUrlAndDialog(ctx.CurrentSnapshotJson);
+            var (allowed, blockReason) = await ctx.Host.AuthorizeAsync(
+                ctx.Mode, route, inDialog, "Clear filters", "light", null, ctx.CurrentSnapshotJson, ctx.AskPermissionAsync, ct);
+            if (!allowed)
+                return new(JsonSerializer.Serialize(new { ok = false, blocked = true, reason = blockReason }), false, null, ctx.CurrentSnapshotJson);
+        }
         var res = await ctx.Host.InvokeDriverStringAsync(restore ? "restoreFilters" : "clearFilters", ct);
         var snap = await ctx.Host.CaptureSnapshotAsync(ct);
         return new(JsonSerializer.Serialize(new { result = ctx.Host.TryParseNode(res), snapshot = ctx.Host.TryParseNode(snap) }), false, null, snap);

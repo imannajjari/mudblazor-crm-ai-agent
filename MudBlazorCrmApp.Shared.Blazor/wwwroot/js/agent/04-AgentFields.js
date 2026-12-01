@@ -183,6 +183,9 @@
                 return JSON.stringify({ ok: false, error: 'Option not found: ' + rawTarget, picked });
             }
             picked.push(A.cleanText(match.innerText));
+            // A multi-select toggles on click: an option that is already ticked is left alone.
+            const alreadyTicked = multiSelect && (match.classList.contains('mud-selected-item') || match.getAttribute('aria-selected') === 'true');
+            if (alreadyTicked) continue;
             match.click();
             await A.waitForSettle(350);
         }

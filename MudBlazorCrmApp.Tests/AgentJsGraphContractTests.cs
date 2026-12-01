@@ -33,6 +33,16 @@ public class AgentJsGraphContractTests
     private static string Boot() => ReadAgentFile("agent", "99-AgentBoot.js");
 
     [Fact]
+    public void Snapshot_SendsNavRoutesOnlyWhenAskedAndReportsViewportWidth()
+    {
+        var js = ReadAgentFile("agent", "03-AgentSnapshot.js");
+        Assert.Contains("function captureSnapshot(maxRowsParam, includeNavRoutes)", js);
+        Assert.Contains("includeNavRoutes ? { navRoutes: getNavRouteList() } : {}", js);
+        Assert.Contains("viewportWidth: window.innerWidth", js);
+        Assert.Contains("ariaRowCount", js);
+    }
+
+    [Fact]
     public void Boot_ImportsEveryModuleInTheAgentFolder()
     {
         var agentDir = Path.Combine(LocateSharedBlazor().FullName, "wwwroot", "js", "agent");

@@ -58,7 +58,7 @@
     }
 
     // ── captureSnapshot ────────────────────────────────────────────────────
-    function captureSnapshot(maxRowsParam) {
+    function captureSnapshot(maxRowsParam, includeNavRoutes) {
         elementMap.clear();
         const maxRows = Math.min(50, Math.max(1, Number(maxRowsParam) || 15));
         const used = new Set();
@@ -168,6 +168,7 @@
                 rows,
                 rowsShown: rows.length,
                 rowsCut: allRows.length > maxRows,
+                ariaRowCount: Number(table.getAttribute('aria-rowcount')) || null,
                 footerCount: footerEl ? A.cleanText(footerEl.innerText) : null
             });
         });
@@ -223,7 +224,8 @@
             lookupOptions,
             errors,
             toasts,
-            navRoutes: getNavRouteList()
+            viewportWidth: window.innerWidth,
+            ...(includeNavRoutes ? { navRoutes: getNavRouteList() } : {})
         });
     }
 

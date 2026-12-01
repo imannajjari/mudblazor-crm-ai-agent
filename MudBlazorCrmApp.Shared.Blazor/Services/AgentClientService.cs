@@ -340,7 +340,7 @@ public sealed class AgentClientService(
             var activeFiles = AttachedFiles.Where(f => f.Error == null && f.ExpiresUtc > DateTime.UtcNow).ToList();
             toolDispatcher.ResetSafety(isDeleteGoal, activeFiles.Count > 0, adviceOnlyGoal);
             toolDispatcher.SetUserEvidence(goal);
-            var snapshotJson = await toolDispatcher.CaptureSnapshotAsync(ct);
+            var snapshotJson = await toolDispatcher.CaptureSnapshotAsync(15, ct);
             tracker.NoteFingerprint(AgentTaskRepeatTracker.ExtractFingerprint(snapshotJson));
             var goalPrefix = isDeleteGoal ? "[Delete task: yes]\n" : string.Empty;
             // The outcomes block follows the goal line, so server guards that read the first line are unaffected.
