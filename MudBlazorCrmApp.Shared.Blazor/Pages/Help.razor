@@ -1,0 +1,210 @@
+@page "/help"
+@using MudBlazorCrmApp.Shared.Blazor.Services.Agent
+@inject HttpClient Http
+@inject AppText L
+@inject AgentClientService Agent
+@inject AuthenticationStateProvider AuthState
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+
+<PageTitle>@L["HEADER_HELP"] | @L["APP_TITLE"]</PageTitle>
+
+<div class="help-page">
+    <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-4">
+
+        @* Header & Search *@
+        <MudPaper Elevation="0" Class="help-hero pa-6 pa-md-8 mb-6 rounded-xl">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2">
+                <MudIcon Icon="@Icons.Material.Filled.MenuBook" Color="Color.Primary" Size="Size.Large" />
+                <MudText Typo="Typo.h4" Class="font-weight-bold">@L["HELP_TITLE"]</MudText>
+            </MudStack>
+            <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mb-5">
+                @L["HELP_SUBTITLE"]
+            </MudText>
+
+            <MudTextField T="string"
+                          @bind-Value="_searchQuery"
+                          Immediate="true"
+                          Clearable="true"
+                          Variant="Variant.Outlined"
+                          Placeholder="@L["HELP_SEARCH_PLACEHOLDER"]"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          Class="help-search-input mb-4"
+                          data-testid="help-search-input" />
+
+            @if (_sections.Count > 0)
+            {
+                <div class="d-flex flex-wrap align-center gap-2">
+                    <MudChip T="string"
+                             Color="@(string.IsNullOrEmpty(_selectedTitle) ? Color.Primary : Color.Default)"
+                             Variant="@(string.IsNullOrEmpty(_selectedTitle) ? Variant.Filled : Variant.Outlined)"
+                             Size="Size.Small"
+                             OnClick="@(() => _selectedTitle = string.Empty)">
+                        @L["HELP_ALL_TOPICS"] (@_sections.Count)
+                    </MudChip>
+                    @foreach (var sec in _sections)
+                    {
+                        var isSelected = _selectedTitle == sec.Title;
+                        <MudChip T="string"
+                                 Color="@(isSelected ? Color.Primary : Color.Default)"
+                                 Variant="@(isSelected ? Variant.Filled : Variant.Outlined)"
+                                 Size="Size.Small"
+                                 OnClick="@(() => ToggleTopic(sec.Title))">
+                            @sec.Title
+                        </MudChip>
+                    }
+                </div>
+            }
+        </MudPaper>
+
+        @if (_loading)
+        {
+            <div class="d-flex justify-center py-10">
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+            </div>
+        }
+        else if (_loadError)
+        {
+            <MudAlert Severity="Severity.Error" Class="rounded-xl">@L["HELP_LOAD_ERR"]</MudAlert>
+        }
+        else
+        {
+            var filtered = FilteredSections;
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-3 d-block">
+                @string.Format(L["HELP_RESULTS_COUNT"], filtered.Count)
+            </MudText>
+
+            @if (filtered.Count == 0)
+            {
+                <MudPaper Outlined="true" Class="pa-8 rounded-xl text-center">
+                    <MudIcon Icon="@Icons.Material.Outlined.SearchOff" Size="Size.Large" Color="Color.Secondary" Class="mb-2" />
+                    <MudText Typo="Typo.body1" Color="Color.Secondary">@L["HELP_EMPTY"]</MudText>
+                </MudPaper>
+            }
+            else
+            {
+                <MudGrid Spacing="3">
+                    @foreach (var sec in filtered)
+                    {
+                        <MudItem xs="12">
+                            <MudPaper Outlined="true" Class="help-section-card pa-5 pa-md-6 rounded-xl">
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Spacing="2" Class="mb-3">
+                                    <MudText Typo="Typo.h6" Class="font-weight-bold" Color="Color.Primary">
+                                        @sec.Title
+                                    </MudText>
+                                    <MudButton Variant="Variant.Text"
+                                               Color="Color.Primary"
+                                               Size="Size.Small"
+                                               StartIcon="@Icons.Material.Filled.SmartToy"
+                                               OnClick="@(() => AskAgentAboutTopic(sec.Title))">
+                                        @L["HELP_ASK_AGENT"]
+                                    </MudButton>
+                                </MudStack>
+                                <MudDivider Class="mb-4" />
+                                <div class="help-markdown-body">
+                                    @((MarkupString)SafeMarkdownFormatter.ToSafeHtml(sec.Content))
+                                </div>
+                            </MudPaper>
+                        </MudItem>
+                    }
+                </MudGrid>
+            }
+        }
+    </MudContainer>
+</div>
+
+<style>
+    .help-hero {
+        border: 1px solid var(--mud-palette-lines-default);
+        background:
+            radial-gradient(circle at top right, color-mix(in srgb, var(--mud-palette-primary) 14%, transparent), transparent 55%),
+            var(--mud-palette-surface);
+    }
+
+    .help-search-input .mud-input-outlined-border {
+        border-radius: 12px;
+    }
+
+    .help-section-card {
+        background: var(--mud-palette-surface);
+    }
+
+    .help-markdown-body {
+        font-size: 0.92rem;
+        line-height: 1.85;
+        color: var(--mud-palette-text-primary);
+    }
+
+    .help-markdown-body strong {
+        color: var(--mud-palette-text-primary);
+        font-weight: 700;
+    }
+</style>
+
+@code {
+    private sealed record HelpSectionDto(string Title, string Content);
+
+    private List<HelpSectionDto> _sections = [];
+    private string _searchQuery = string.Empty;
+    private string _selectedTitle = string.Empty;
+    private bool _loading = true;
+    private bool _loadError;
+
+    private List<HelpSectionDto> FilteredSections
+    {
+        get
+        {
+            IEnumerable<HelpSectionDto> query = _sections;
+
+            if (!string.IsNullOrEmpty(_selectedTitle))
+                query = query.Where(s => s.Title == _selectedTitle);
+
+            if (!string.IsNullOrWhiteSpace(_searchQuery))
+            {
+                var terms = _searchQuery.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                query = query.Where(s => terms.All(t =>
+                    s.Title.Contains(t, StringComparison.OrdinalIgnoreCase) ||
+                    s.Content.Contains(t, StringComparison.OrdinalIgnoreCase)));
+            }
+
+            return query.ToList();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var items = await Http.GetFromJsonAsync<List<HelpSectionDto>>("api/agent/help");
+            if (items != null)
+                _sections = items;
+        }
+        catch
+        {
+            _loadError = true;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void ToggleTopic(string title)
+    {
+        _selectedTitle = _selectedTitle == title ? string.Empty : title;
+    }
+
+    private async Task AskAgentAboutTopic(string title)
+    {
+        var auth = await AuthState.GetAuthenticationStateAsync();
+        if (auth.User.Identity?.IsAuthenticated != true)
+        {
+            Snackbar.Add(L["ABOUT_TRY_NEED_LOGIN"], Severity.Info);
+            Nav.NavigateTo("/login");
+            return;
+        }
+
+        Agent.OpenWithPrompt($"{L["HELP_ASK_PROMPT_PREFIX"]} {title}");
+    }
+}

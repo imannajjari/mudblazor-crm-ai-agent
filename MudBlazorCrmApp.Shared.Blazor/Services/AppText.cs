@@ -738,6 +738,18 @@ public class AppText
         ["THEME_LIGHT"] = ("روشن", "Light"),
         ["THEME_DARK"] = ("تیره", "Dark"),
         ["THEME_COLOR"] = ("رنگ اصلی", "Accent Color"),
+
+        // Help Page
+        ["HEADER_HELP"] = ("راهنما", "Help"),
+        ["HELP_TITLE"] = ("راهنمای جامع کاربری CRM و دستیار هوشمند", "CRM & AI Assistant User Guide"),
+        ["HELP_SUBTITLE"] = ("تمام آموزش‌های داخلی سیستم در این صفحه قابل جستجو و مرور هستند.", "Search and browse all built-in user guide topics in one place."),
+        ["HELP_SEARCH_PLACEHOLDER"] = ("جستجو در راهنما (مثلاً: سرنخ، نمودار، اکسل، تیکت، کانبان...)", "Search help topics (e.g., lead, chart, Excel, support case, kanban...)"),
+        ["HELP_ALL_TOPICS"] = ("همه بخش‌ها", "All Topics"),
+        ["HELP_RESULTS_COUNT"] = ("{0} بخش یافت شد", "{0} section(s) found"),
+        ["HELP_EMPTY"] = ("موردی با این عبارت در راهنما یافت نشد.", "No matching help topics found."),
+        ["HELP_LOAD_ERR"] = ("خطا در بارگذاری راهنما از سرور.", "Could not load help guide from server."),
+        ["HELP_ASK_AGENT"] = ("سوال از دستیار درباره این بخش", "Ask AI about this topic"),
+        ["HELP_ASK_PROMPT_PREFIX"] = ("درباره این بخش توضیح بیشتر بده و بگو چطور از آن استفاده کنم:", "Explain this section in detail and tell me how to use it:"),
     };
 
     public string this[string key] => Get(key);

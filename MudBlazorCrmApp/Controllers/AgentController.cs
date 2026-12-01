@@ -13,6 +13,19 @@ public class AgentController(
     AgentAttachmentPolicy attachmentPolicy,
     IOptions<AgentOptions> optionsAccessor) : ControllerBase
 {
+    public sealed record HelpSectionItem(string Title, string Content);
+
+    [AllowAnonymous]
+    [HttpGet("help")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public ActionResult<List<HelpSectionItem>> Help([FromServices] IAgentHelpCatalog helpCatalog)
+    {
+        var sections = helpCatalog.GetAllSections()
+            .Select(s => new HelpSectionItem(s.Title, s.Content))
+            .ToList();
+        return Ok(sections);
+    }
+
     [AllowAnonymous]
     [HttpGet("status")]
     [ProducesResponseType(StatusCodes.Status200OK)]
