@@ -15,7 +15,17 @@ public sealed class AgentClientService(
 {
     public event Action? OnStateChanged;
     public event Action? OnLogoutCleared;
+    public event Action<string>? OnDraftPromptSet;
+    public string? PendingDraftPrompt { get; set; }
     public bool SuppressStateSave { get; private set; }
+
+    public void OpenWithPrompt(string prompt)
+    {
+        if (string.IsNullOrWhiteSpace(prompt)) return;
+        PendingDraftPrompt = prompt.Trim();
+        IsDrawerOpen = true;
+        OnDraftPromptSet?.Invoke(PendingDraftPrompt);
+    }
 
     private bool _isDrawerOpen;
     public bool IsDrawerOpen

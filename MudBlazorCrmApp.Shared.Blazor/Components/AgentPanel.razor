@@ -545,8 +545,14 @@
     protected override async Task OnInitializedAsync()
     {
         _greeting = PickGreeting();
+        if (!string.IsNullOrWhiteSpace(Agent.PendingDraftPrompt))
+        {
+            _taskInput = Agent.PendingDraftPrompt;
+            Agent.PendingDraftPrompt = null;
+        }
         Agent.OnStateChanged += HandleStateChanged;
         Agent.OnLogoutCleared += HandleLogoutCleared;
+        Agent.OnDraftPromptSet += HandleDraftPromptSet;
         AuthState.AuthenticationStateChanged += HandleAuthStateChanged;
         try { _authed = (await AuthState.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated ?? false; }
         catch (Exception ex) { _authed = false; Logger.LogDebug(ex, "AgentPanel could not read the authentication state"); }
@@ -824,11 +830,21 @@
         }
     }
 
+    private void HandleDraftPromptSet(string prompt)
+    {
+        if (_disposed || string.IsNullOrWhiteSpace(prompt)) return;
+        _showHistory = false;
+        _taskInput = prompt;
+        Agent.PendingDraftPrompt = null;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
     public void Dispose()
     {
         _disposed = true;
         Agent.OnStateChanged -= HandleStateChanged;
         Agent.OnLogoutCleared -= HandleLogoutCleared;
+        Agent.OnDraftPromptSet -= HandleDraftPromptSet;
         AuthState.AuthenticationStateChanged -= HandleAuthStateChanged;
         _stateSaveCts?.Cancel();
         _stateSaveCts?.Dispose();

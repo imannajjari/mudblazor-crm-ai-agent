@@ -1,6 +1,9 @@
 @page "/about"
 @inject AppText L
 @inject AgentClientService Agent
+@inject AuthenticationStateProvider AuthState
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
 
 <PageTitle>@L["ABOUT_PAGE_TITLE"]</PageTitle>
 
@@ -198,18 +201,29 @@
 
         @* Section 4: Example Prompts *@
         <MudPaper Outlined="true" Class="pa-5 pa-md-7 rounded-xl">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-4">
-                <MudIcon Icon="@Icons.Material.Filled.TipsAndUpdates" Color="Color.Warning" />
-                <MudText Typo="Typo.h5" Class="font-weight-bold">@L["ABOUT_TRY_TITLE"]</MudText>
-            </MudStack>
-            <MudGrid Spacing="2">
-                @foreach (var promptKey in ExamplePromptKeys)
+            <div class="mb-5">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-1">
+                    <MudIcon Icon="@Icons.Material.Filled.TipsAndUpdates" Color="Color.Warning" />
+                    <MudText Typo="Typo.h5" Class="font-weight-bold">@L["ABOUT_TRY_TITLE"]</MudText>
+                </MudStack>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">@L["ABOUT_TRY_SUBTITLE"]</MudText>
+            </div>
+            <MudGrid Spacing="3">
+                @foreach (var prompt in ExamplePrompts)
                 {
                     <MudItem xs="12" md="6">
-                        <MudPaper Elevation="0" Outlined="true" Class="about-prompt-item pa-4 rounded-lg d-flex align-center gap-3">
-                            <MudIcon Icon="@Icons.Material.Filled.FormatQuote" Color="Color.Primary" Size="Size.Small" />
-                            <MudText Typo="Typo.body2" Style="flex: 1;">@L[promptKey]</MudText>
-                        </MudPaper>
+                        <button type="button"
+                                class="about-prompt-btn"
+                                @onclick="@(() => OnPromptClicked(prompt.Key))">
+                            <span class="about-prompt-icon">
+                                <MudIcon Icon="@prompt.Icon" Size="Size.Small" Color="Color.Primary" />
+                            </span>
+                            <span class="about-prompt-text">@L[prompt.Key]</span>
+                            <span class="about-prompt-cta">
+                                <span>@L["ABOUT_TRY_CLICK_HINT"]</span>
+                                <MudIcon Icon="@(L.IsRtl ? Icons.Material.Filled.ArrowBack : Icons.Material.Filled.ArrowForward)" Size="Size.Small" />
+                            </span>
+                        </button>
                     </MudItem>
                 }
             </MudGrid>
@@ -318,8 +332,64 @@
     .about-mode-card--primary { border-top: 3px solid var(--mud-palette-primary); }
     .about-mode-card--success { border-top: 3px solid var(--mud-palette-success); }
 
-    .about-prompt-item {
+    .about-prompt-btn {
+        width: 100%;
+        text-align: start;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 16px;
+        border-radius: 12px;
         background: var(--mud-palette-background);
+        border: 1px solid var(--mud-palette-lines-default);
+        color: var(--mud-palette-text-primary);
+        cursor: pointer;
+        transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+        font-family: inherit;
+    }
+
+    .about-prompt-btn:hover {
+        transform: translateY(-2px);
+        border-color: var(--mud-palette-primary);
+        box-shadow: 0 8px 20px color-mix(in srgb, var(--mud-palette-primary) 14%, transparent);
+        background: var(--mud-palette-surface);
+    }
+
+    .about-prompt-btn:active {
+        transform: translateY(0);
+    }
+
+    .about-prompt-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: color-mix(in srgb, var(--mud-palette-primary) 12%, transparent);
+    }
+
+    .about-prompt-text {
+        flex: 1;
+        font-size: 0.875rem;
+        line-height: 1.65;
+    }
+
+    .about-prompt-cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        flex-shrink: 0;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--mud-palette-primary);
+        opacity: 0.8;
+        transition: opacity 0.18s ease;
+    }
+
+    .about-prompt-btn:hover .about-prompt-cta {
+        opacity: 1;
     }
 </style>
 
@@ -346,13 +416,34 @@
         new(Icons.Material.Filled.Mic, "ABOUT_CAP_VOICE_TITLE", "ABOUT_CAP_VOICE_DESC", "rgba(0, 188, 212, 0.12)", "#0097a7"),
     ];
 
-    private static readonly string[] ExamplePromptKeys =
+    private sealed record ExamplePromptItem(string Key, string Icon);
+
+    private static readonly ExamplePromptItem[] ExamplePrompts =
     [
-        "ABOUT_TRY_1",
-        "ABOUT_TRY_2",
-        "ABOUT_TRY_3",
-        "ABOUT_TRY_4",
+        new("ABOUT_TRY_1", Icons.Material.Filled.BarChart),
+        new("ABOUT_TRY_2", Icons.Material.Filled.FilterList),
+        new("ABOUT_TRY_3", Icons.Material.Filled.TableChart),
+        new("ABOUT_TRY_4", Icons.Material.Filled.MenuBook),
+        new("ABOUT_TRY_5", Icons.Material.Filled.TrendingUp),
+        new("ABOUT_TRY_6", Icons.Material.Filled.SupportAgent),
+        new("ABOUT_TRY_7", Icons.Material.Filled.TaskAlt),
+        new("ABOUT_TRY_8", Icons.Material.Filled.PersonAdd),
+        new("ABOUT_TRY_9", Icons.Material.Filled.ShowChart),
+        new("ABOUT_TRY_10", Icons.Material.Filled.Psychology),
     ];
+
+    private async Task OnPromptClicked(string promptKey)
+    {
+        var auth = await AuthState.GetAuthenticationStateAsync();
+        if (auth.User.Identity?.IsAuthenticated != true)
+        {
+            Snackbar.Add(L["ABOUT_TRY_NEED_LOGIN"], Severity.Info);
+            Nav.NavigateTo("/login");
+            return;
+        }
+
+        Agent.OpenWithPrompt(L[promptKey]);
+    }
 
     private void OpenAgentDrawer()
     {
