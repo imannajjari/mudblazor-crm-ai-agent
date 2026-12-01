@@ -201,7 +201,8 @@ The findings above are unchanged. Status checked on 2026-12-01 (phase 0):
 - `dotnet test`: 279 passed, 0 failed, 0 skipped (the 2026-11-27 baseline was 67).
 - Still open from the audit: `AddAgentKnowledge` migration snapshot (empty `BuildTargetModel`, no `AgentKnowledge` in the model snapshot, warning still suppressed); phase 1 items 1.1-1.12 and phase 2 items 2.1-2.11 of the plan are not yet re-verified one by one.
 - Decisions: D-P1 static `AgentModelPrice` kept; D-P2 phases 1-2 first; D-P4 current uncommitted work goes in one separate commit after review; D-P3 (demo-scope list) pending.
-### Phase 1-2 re-verification (2026-12-01, by reading code; `dotnet test` 284 passed in a copy of the tree)
+
+### Phase 1-2 re-verification (2026-12-01, by reading code; tests run in a copy of the tree; final count 294 passed)
 
 Already fixed in the code (the audit text above is out of date): 1.1 search fields (new test `EveryDataSourceSearchField_ExistsAsAStringPropertyOnItsEntity`), 1.2 update caption in the risk map, 1.5 `LookupTerm` (both languages), 1.6 `captureVisibleText` (tree walker, no clone), 1.7 `set_field` marks dirty only when ok, 1.8 password hidden in snapshot, ledger and read-back, 1.9 schema/handler drift (new tests `AgentSchemaParameterContractTests`: every schema parameter is named in handler code, every handler argument is declared in a schema), 1.10 Enter during upload, 1.11 model snapshot has `AgentKnowledge` and `dotnet ef migrations has-pending-model-changes` is clean; 2.4 widget route check, 2.9 loopback timeout and `ResponseHeadersRead`.
 

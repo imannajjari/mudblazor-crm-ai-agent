@@ -46,11 +46,11 @@ public sealed class AgentSchemaParameterContractTests
 
         var orphans = SchemaParameters()
             .SelectMany(kv => kv.Value.Select(p => (Tool: kv.Key, Param: p)))
-            .Where(x => !sources.Contains($"\"{x.Param}\"", StringComparison.Ordinal))
+            .Where(x => !Regex.IsMatch(sources, $"(?:Get\\w*|TryGetProperty|GetProperty)\\(\\s*(?:args\\s*,\\s*)?\"{Regex.Escape(x.Param)}\""))
             .Select(x => $"{x.Tool}.{x.Param}")
             .ToList();
 
-        Assert.True(orphans.Count == 0, "Schema parameters no handler reads: " + string.Join(", ", orphans));
+        Assert.True(orphans.Count == 0, "Schema parameters no handler reads (Get*/TryGetProperty with the literal name): " + string.Join(", ", orphans));
     }
 
     [Fact]
@@ -93,8 +93,15 @@ public sealed class AgentSchemaParameterContractTests
     }
 
     [Fact]
-    public void ToolFailedMessage_IsFixedText_AndDoesNotEchoExceptionDetail()
+    public void UiToolFailure_ReturnsTheFixedText_AndNeverSerializesTheException()
     {
-        Assert.DoesNotContain("Exception", MudBlazorCrmApp.Shared.Blazor.Services.Agent.AgentUiToolDispatcher.ToolFailedMessage);
+        Assert.Equal(
+            "The tool failed unexpectedly. Take a fresh screen snapshot, then try a different step or ask the user.",
+            MudBlazorCrmApp.Shared.Blazor.Services.Agent.AgentUiToolDispatcher.ToolFailedMessage);
+
+        var source = File.ReadAllText(Path.Combine(RepoRoot().FullName,
+            "MudBlazorCrmApp.Shared.Blazor", "Services", "Agent", "AgentUiToolDispatcher.cs"));
+        Assert.DoesNotContain("error = ex.", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("ex.Message", source, StringComparison.Ordinal);
     }
 }

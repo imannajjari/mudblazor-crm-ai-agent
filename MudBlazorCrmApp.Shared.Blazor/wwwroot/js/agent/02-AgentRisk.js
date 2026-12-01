@@ -72,13 +72,14 @@
     // True when a visible input of the page or dialog is a form field: list search boxes, grid
     // toolbars and grid header filters do not count, so an Add button on a list stays a plain open.
     const SEARCH_PLACEHOLDER_RE = /جستجو|search/i;
-    // Fail-closed: a dialog, a <form>, a checkbox/switch/file input all count as an open form, so an
-    // Add button there keeps its save risk.
+    // Fail-closed: a dialog or a <form> (every Add*/Update* page is an EditForm) is an open form, so an
+    // Add button there keeps its save risk. Row checkboxes and grid filters never count (a selectable list
+    // is still a list); other free-standing inputs count unless they look like a search box.
     function isFormOpen(root) {
         if (root.matches?.('.mud-dialog') || root.closest?.('.mud-dialog')) return true;
-        if (root.querySelector('form, .mud-form, input[type=file], .mud-checkbox, .mud-switch')) return true;
+        if (Array.from(root.querySelectorAll('form, .mud-form')).some(A.isVisible)) return true;
         return Array.from(root.querySelectorAll('.mud-input-control')).some(ctrl => {
-            if (!A.isVisible(ctrl) || ctrl.closest('.mud-toolbar, .mud-table-toolbar, .mud-table-head, .mud-table-pagination')) return false;
+            if (!A.isVisible(ctrl) || ctrl.closest('.mud-toolbar, .mud-table, .mud-data-grid, .mud-table-toolbar, .mud-table-head, .mud-table-pagination')) return false;
             const input = ctrl.querySelector('input.mud-input-slot, textarea.mud-input-slot');
             if (!input || input.type === 'hidden') return false;
             return !SEARCH_PLACEHOLDER_RE.test(input.getAttribute('placeholder') || input.getAttribute('aria-label') || '');

@@ -117,9 +117,9 @@ public sealed class AgentUiToolDispatcher(
         }
     }
 
-    public async Task ClearPanelStateAsync(CancellationToken ct = default)
     internal const string ToolFailedMessage = "The tool failed unexpectedly. Take a fresh screen snapshot, then try a different step or ask the user.";
 
+    public async Task ClearPanelStateAsync(CancellationToken ct = default)
     {
         try { await jsRuntime.InvokeVoidAsync("crmAgentDriver.clearPanelState", ct, "crm_agent_panel_state"); }
         catch (Exception ex) { logger.LogDebug(ex, "clearPanelState failed."); }
