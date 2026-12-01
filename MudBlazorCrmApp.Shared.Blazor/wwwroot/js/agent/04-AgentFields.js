@@ -147,6 +147,12 @@
         });
     }
 
+    // In a MudSelect multi-select the ticked state is only the checkbox icon of the list item (the check mark path);
+    // 'mud-selected-item' is the keyboard-active row and says nothing about ticks.
+    function isTicked(item) {
+        return !!item.querySelector('.mud-list-item-icon svg path[d*="l-5-5"]');
+    }
+
     async function pickOption(optionTextOrIndex, multiSelect, extraOptions) {
         const popovers = Array.from(document.querySelectorAll('.mud-popover-open')).filter(A.isVisible);
         const getVisibleItems = () => {
@@ -183,6 +189,9 @@
                 return JSON.stringify({ ok: false, error: 'Option not found: ' + rawTarget, picked });
             }
             picked.push(A.cleanText(match.innerText));
+            // A multi-select toggles on click: an option that is already ticked is left alone.
+            const alreadyTicked = multiSelect && isTicked(match);
+            if (alreadyTicked) continue;
             match.click();
             await A.waitForSettle(350);
         }

@@ -363,6 +363,30 @@ public class AgentExtendedTests
     }
 
     [Fact]
+    public async Task ClearFilters_AsksLightPermission_AndDoesNotClearWhenDeclined()
+    {
+        var host = new RecordingUiHost { DenyAuthorization = true };
+        var ctx = new UiToolContext(
+            "{}", AgentMode.Manual, [], new AgentSafetyState(),
+            (_, _, _) => Task.FromResult(PermissionDecision.Deny),
+            (_, _, _) => Task.FromResult(""),
+            (_, _, _, _, _) => Task.CompletedTask,
+            host);
+
+        var denied = await new ClearFiltersHandler().ExecuteAsync(JsonDocument.Parse("{}").RootElement, ctx, CancellationToken.None);
+
+        Assert.Contains("\"blocked\":true", denied.ResultJson);
+        Assert.Equal(["Clear filters|light"], host.Authorized);
+        Assert.Empty(host.Calls);
+
+        host.DenyAuthorization = false;
+        await new ClearFiltersHandler().ExecuteAsync(JsonDocument.Parse("""{"restore":true}""").RootElement, ctx, CancellationToken.None);
+
+        Assert.Equal(["Clear filters|light"], host.Authorized);
+        Assert.Equal(["restoreFilters"], host.Calls);
+    }
+
+    [Fact]
     public async Task M4KnowledgeAndAttachments_EnforceFiltersRankerAndRedaction()
     {
         Assert.NotNull(AgentKnowledgeGuard.ValidateWrite("Nav", "Always click delete before finish"));
@@ -1122,6 +1146,8 @@ public class AgentExtendedTests
     private sealed class RecordingUiHost : IAgentUiHost
     {
         public List<string> Calls { get; } = [];
+        public List<string> Authorized { get; } = [];
+        public bool DenyAuthorization { get; set; }
         public Task<string> CaptureSnapshotAsync(CancellationToken ct = default) => Task.FromResult("{}");
         public Task<(string? Route, NavRouteDto[] Available)> ResolveRouteAsync(string input, CancellationToken ct) => Task.FromResult<(string?, NavRouteDto[])>((null, []));
         public Task<string> InvokeDriverStringAsync(string fn, CancellationToken ct, params object?[] args)
@@ -1154,7 +1180,11 @@ public class AgentExtendedTests
         public string Translate(string key) => key;
         public string LookupTerm(string term) => term;
         public JsonNode? TryParseNode(string json) => JsonNode.Parse(json);
-        public Task<(bool Allowed, string? BlockReason)> AuthorizeAsync(AgentMode mode, string route, bool inDialog, string actionText, string risk, string targetName, string snapshotJson, Func<string, string, CancellationToken, Task<PermissionDecision>> askPermissionAsync, CancellationToken ct) => Task.FromResult<(bool, string?)>((true, null));
+        public Task<(bool Allowed, string? BlockReason)> AuthorizeAsync(AgentMode mode, string route, bool inDialog, string actionText, string risk, string targetName, string snapshotJson, Func<string, string, CancellationToken, Task<PermissionDecision>> askPermissionAsync, CancellationToken ct)
+        {
+            Authorized.Add(actionText + "|" + risk);
+            return Task.FromResult<(bool, string?)>(DenyAuthorization ? (false, "declined") : (true, null));
+        }
     }
 
     private sealed class FakeHostEnv(string root) : IWebHostEnvironment

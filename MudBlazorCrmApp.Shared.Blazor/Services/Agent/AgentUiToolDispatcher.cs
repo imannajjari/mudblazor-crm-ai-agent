@@ -64,13 +64,17 @@ public sealed class AgentUiToolDispatcher(
         catch (Exception ex) { logger.LogDebug(ex, "restoreFilters after task failed."); }
     }
 
-    public Task<string> CaptureSnapshotAsync(CancellationToken ct = default) => CaptureSnapshotAsync(15, ct);
+    public Task<string> CaptureSnapshotAsync(CancellationToken ct = default) => CaptureSnapshotCoreAsync(15, false, ct);
 
-    public async Task<string> CaptureSnapshotAsync(int maxRows, CancellationToken ct = default)
+    // The page list is sent only with the first snapshot of a task and with an explicit scan_screen;
+    // later snapshots omit it (go_to_page resolves routes itself and returns the list on a miss).
+    public Task<string> CaptureSnapshotWithRoutesAsync(int maxRows, CancellationToken ct = default) => CaptureSnapshotCoreAsync(maxRows, true, ct);
+
+    private async Task<string> CaptureSnapshotCoreAsync(int maxRows, bool includeNavRoutes, CancellationToken ct)
     {
         try
         {
-            return await jsRuntime.InvokeAsync<string>("crmAgentDriver.captureSnapshot", ct, maxRows);
+            return await jsRuntime.InvokeAsync<string>("crmAgentDriver.captureSnapshot", ct, maxRows, includeNavRoutes);
         }
         catch (Exception ex)
         {
