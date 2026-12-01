@@ -17,7 +17,8 @@ public sealed class AgentService(
     AgentKnowledgeService? knowledgeService = null,
     IHttpContextAccessor? httpContextAccessor = null,
     AgentUsageCounter? usageCounter = null,
-    IMemoryCache? memoryCache = null)
+    IMemoryCache? memoryCache = null,
+    AgentTaskBudgetTracker? taskBudget = null)
 {
     private const int MaxTranscriptMessages = 400;
     private const int MaxServerHops = 4;
@@ -49,6 +50,13 @@ public sealed class AgentService(
             return new AgentStepResponseModel { Error = "Daily agent step limit reached. Try again tomorrow." };
 
         var totalUsage = new AgentUsageModel();
+        var budget = taskBudget?.Open(userKey, request.ChatKey, parsedMessages);
+        if (budget != null)
+        {
+            var (serverCalls, serverCost) = budget.Read();
+            request.ModelCallsSoFar = Math.Max(request.ModelCallsSoFar, serverCalls);
+            request.CostSoFarUsd = Math.Max(request.CostSoFarUsd, serverCost);
+        }
         var httpContext = httpContextAccessor?.HttpContext;
         var language = httpContext.GetAgentLanguage();
         var isAdmin = httpContext?.User?.IsInRole("Administrator") == true;
@@ -101,6 +109,10 @@ public sealed class AgentService(
             logger.LogWarning("Agent step for {UserKey} hit the {Seconds}s step deadline.", userKey, options.MaxStepDurationSeconds);
             AccumulateCounter(totalUsage, usageCounter);
             return BuildError(prior, timings, totalUsage, options, StepDeadlineMessage);
+        }
+        finally
+        {
+            budget?.Add(totalUsage.Calls, totalUsage.Cost ?? 0m);
         }
     }
 

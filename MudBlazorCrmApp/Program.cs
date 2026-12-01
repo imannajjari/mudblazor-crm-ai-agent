@@ -184,6 +184,7 @@ builder.Services.AddHttpClient("Loopback")
             AgentLoopbackPolicy.AcceptLoopbackCertificate(request, cert)
     });
 builder.Services.AddSingleton<IAgentRateLimiter, MemoryCacheRateLimiter>();
+builder.Services.AddSingleton<AgentTaskBudgetTracker>();
 builder.Services.AddSingleton<IAgentHelpCatalog, AgentHelpService>();
 builder.Services.AddSingleton<HelpSessionStore>();
 builder.Services.AddSingleton<AgentAttachmentPolicy>();
