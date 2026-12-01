@@ -190,3 +190,28 @@
 | **پرامپت، Help و هزینه** | بازنویسی و تکمیل `AgentPrompts.MainSystemPrompt`؛ جمع‌آوری مصرف جانبی با `AgentUsageCounter`؛ چانک‌سازی H2/H3 راهنما (`SectionParser`, `HelpSection`, `AgentHelpService.GetPage`) با محافظ code-fence و بازنویسی دقیق بخش ۱۵ `crm-guide.md`؛ فعال‌سازی `FastModel`، `VisionModel`، `MaxStepsPerDay` و `HistoryDays`؛ پشتیبانی `BuildInitialContextAsync` در گفتگوهای چندمرحله‌ای | جدول و کش قیمت‌گذاری چندنرخی `AgentModelPrice`؛ رتبه‌بندی BM25 در `AgentHelpService` و `HelpSessionStore`؛ سوئیت کامل Playwright `AGENT_ASK` |
 
 *وضعیت تست واحد پس از PR #1: **۶۷/۶۷ پاس (`dotnet test`)**.*
+
+
+---
+
+## Status block — 2026-12-01 (plan: `PLAN-blueprint-alignment-2026-12-01.md`)
+
+The findings above are unchanged. Status checked on 2026-12-01 (phase 0):
+
+- `dotnet test`: 279 passed, 0 failed, 0 skipped (the 2026-11-27 baseline was 67).
+- Still open from the audit: `AddAgentKnowledge` migration snapshot (empty `BuildTargetModel`, no `AgentKnowledge` in the model snapshot, warning still suppressed); phase 1 items 1.1-1.12 and phase 2 items 2.1-2.11 of the plan are not yet re-verified one by one.
+- Decisions: D-P1 static `AgentModelPrice` kept; D-P2 phases 1-2 first; D-P4 current uncommitted work goes in one separate commit after review; D-P3 (demo-scope list) pending.
+### Phase 1-2 re-verification (2026-12-01, by reading code; `dotnet test` 284 passed in a copy of the tree)
+
+Already fixed in the code (the audit text above is out of date): 1.1 search fields (new test `EveryDataSourceSearchField_ExistsAsAStringPropertyOnItsEntity`), 1.2 update caption in the risk map, 1.5 `LookupTerm` (both languages), 1.6 `captureVisibleText` (tree walker, no clone), 1.7 `set_field` marks dirty only when ok, 1.8 password hidden in snapshot, ledger and read-back, 1.9 schema/handler drift (new tests `AgentSchemaParameterContractTests`: every schema parameter is named in handler code, every handler argument is declared in a schema), 1.10 Enter during upload, 1.11 model snapshot has `AgentKnowledge` and `dotnet ef migrations has-pending-model-changes` is clean; 2.4 widget route check, 2.9 loopback timeout and `ResponseHeadersRead`.
+
+Changed in this pass (uncommitted): 1.3 `Editable="true"` on the four date pickers (`Reports.razor`, `ListAuditLog.razor`); 1.11 warning suppression removed from `Program.cs`; 1.12 raw `ex.Message` no longer returned to the model (`AgentUiToolDispatcher`, `AgentHelpService`); 2.10 anonymous `GET api/agent/status` returns only the enabled flag (test added). In the committed work: the `isFormOpen` guard of the Add button was tightened after review (dialog, form, checkbox or file input all count as an open form).
+
+Not done, needs a decision or live check: 1.4 autocomplete (live check), `AddAgentKnowledge.Designer.cs` `BuildTargetModel` is still empty (harmless at runtime, later migrations changed the model, so it cannot be rebuilt faithfully); 2.1-2.3, 2.5-2.8, 2.11 not re-verified one by one; live checks on `localhost:5025` not run (a dev server owned by another process holds the build output, so I built and tested in a copy under the temp folder).
+
+Review findings accepted, not fixed: the new add-page `MarkJustSavedNewRecord` arm can block a legitimate second Add click (fails toward blocking); `set_field` on a multi-select that already holds the value toggles it off while reporting ok; `openCombo` reads any open popover, not only the field's own.
+### Phase 2 follow-up (2026-12-01)
+
+Tests added and green (294 total): 2.1 knowledge guard rejects an instruction in `Topic`, zero-width-split words, upper case and Persian wording (already worked, now pinned); 2.11 repeat guard (same error with changed arguments, `ask_help` cap, name-search cap).
+
+Open, needs a design decision and is not done: 2.5 `isTrusted` for a mode change (a Blazor `@onclick` event carries no trust flag, so it needs a JS-side check); 2.7 server-computed model-call and cost counters (the step API is stateless and trusts `ModelCallsSoFar` / `CostSoFarUsd` from the client). Not re-verified: 2.2, 2.3, 2.6, 2.8. Phases 3-6 not started.
