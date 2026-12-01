@@ -33,12 +33,38 @@ public class AgentJsGraphContractTests
     private static string Boot() => ReadAgentFile("agent", "99-AgentBoot.js");
 
     [Fact]
+    public void Snapshot_SendsNavRoutesOnlyWhenAskedAndReportsViewportWidth()
+    {
+        var js = ReadAgentFile("agent", "03-AgentSnapshot.js");
+        Assert.Contains("function captureSnapshot(maxRowsParam, includeNavRoutes)", js);
+        Assert.Contains("includeNavRoutes ? { navRoutes: getNavRouteList() } : {}", js);
+        Assert.Contains("viewportWidth: window.innerWidth", js);
+        Assert.DoesNotContain("ariaRowCount", js);
+        Assert.Contains("captions[captions.length - 1]", js);
+    }
+
+    [Fact]
+    public void OnlyTheFirstSnapshotAndScanScreenAskForNavRoutes()
+    {
+        var services = Path.Combine(LocateSharedBlazor().FullName, "Services");
+        var callers = Directory.GetFiles(services, "*.cs", SearchOption.AllDirectories)
+            .Where(p => File.ReadAllText(p).Contains(".CaptureSnapshotWithRoutesAsync(", StringComparison.Ordinal))
+            .Select(p => Path.GetFileName(p)!)
+            .Order()
+            .ToArray();
+
+        Assert.Equal(["AgentClientService.cs", "UiToolHandlers.cs"], callers);
+        Assert.Contains("CaptureSnapshotWithRoutesAsync(15, ct)", File.ReadAllText(Path.Combine(services, "AgentClientService.cs")));
+        Assert.Contains("CaptureSnapshotWithRoutesAsync(rows, ct)", File.ReadAllText(Path.Combine(services, "Agent", "UiToolHandlers.cs")));
+    }
+
+    [Fact]
     public void Boot_ImportsEveryModuleInTheAgentFolder()
     {
         var agentDir = Path.Combine(LocateSharedBlazor().FullName, "wwwroot", "js", "agent");
         var boot = Boot();
         var missing = Directory.GetFiles(agentDir, "*.js")
-            .Select(Path.GetFileName)
+            .Select(p => Path.GetFileName(p)!)
             .Where(f => !f!.Equals("99-AgentBoot.js", StringComparison.Ordinal))
             .Where(f => !boot.Contains($"import './{f}';", StringComparison.Ordinal))
             .OrderBy(f => f, StringComparer.Ordinal)

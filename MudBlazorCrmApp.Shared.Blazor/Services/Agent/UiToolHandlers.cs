@@ -17,7 +17,8 @@ public sealed record AttachmentDownloadDto(string? Id, string? FileName, string?
 public interface IAgentUiHost
 {
     Task<string> CaptureSnapshotAsync(CancellationToken ct = default);
-    Task<string> CaptureSnapshotAsync(int maxRows, CancellationToken ct = default) => CaptureSnapshotAsync(ct);
+    /// <summary>Snapshot that also lists the navigable pages; only the first snapshot of a task and scan_screen use it.</summary>
+    Task<string> CaptureSnapshotWithRoutesAsync(int maxRows, CancellationToken ct = default) => CaptureSnapshotAsync(ct);
     Task<(string? Route, NavRouteDto[] Available)> ResolveRouteAsync(string input, CancellationToken ct);
     Task<string> InvokeDriverStringAsync(string fn, CancellationToken ct, params object?[] args);
     Task InvokeDriverVoidAsync(string fn, CancellationToken ct, params object?[] args);
@@ -86,7 +87,7 @@ public sealed class ScanScreenHandler : IUiToolHandler
     {
         var rows = args.TryGetProperty("rows", out var rEl) && rEl.TryGetInt32(out var r) ? Math.Clamp(r, 1, 50) : 15;
         await ctx.Host.InvokeDriverVoidAsync("waitForSettle", ct, 800);
-        var snap = await ctx.Host.CaptureSnapshotAsync(rows, ct);
+        var snap = await ctx.Host.CaptureSnapshotWithRoutesAsync(rows, ct);
         ctx.Safety.MarkRead();
         ctx.Safety.ClearJustSavedNewRecord();
         return new(JsonSerializer.Serialize(new { ok = true, snapshot = ctx.Host.TryParseNode(snap) }), false, null, snap);
@@ -499,6 +500,15 @@ public sealed class ClearFiltersHandler : IUiToolHandler
     public async Task<UiToolResult> ExecuteAsync(JsonElement args, UiToolContext ctx, CancellationToken ct)
     {
         var restore = args.TryGetProperty("restore", out var rEl) && rEl.ValueKind == JsonValueKind.True;
+        if (!restore)
+        {
+            // Clearing rewrites the user's saved list filters, so it needs the same light permission as other state changes.
+            var (route, inDialog) = ctx.Host.ReadUrlAndDialog(ctx.CurrentSnapshotJson);
+            var (allowed, blockReason) = await ctx.Host.AuthorizeAsync(
+                ctx.Mode, route, inDialog, "Clear filters", "light", null, ctx.CurrentSnapshotJson, ctx.AskPermissionAsync, ct);
+            if (!allowed)
+                return new(JsonSerializer.Serialize(new { ok = false, blocked = true, reason = blockReason }), false, null, ctx.CurrentSnapshotJson);
+        }
         var res = await ctx.Host.InvokeDriverStringAsync(restore ? "restoreFilters" : "clearFilters", ct);
         var snap = await ctx.Host.CaptureSnapshotAsync(ct);
         return new(JsonSerializer.Serialize(new { result = ctx.Host.TryParseNode(res), snapshot = ctx.Host.TryParseNode(snap) }), false, null, snap);
