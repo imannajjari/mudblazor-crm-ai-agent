@@ -386,6 +386,53 @@ public class AgentExtendedTests
         Assert.Equal(["restoreFilters"], host.Calls);
     }
 
+    [Theory]
+    [InlineData("=HYPERLINK(\"http://x\")", true)]
+    [InlineData("+cmd|' /C calc'!A0", true)]
+    [InlineData("-SUM(1,2)", true)]
+    [InlineData("@SUM(1,2)", true)]
+    [InlineData("  =1+1", true)]
+    [InlineData("-5", false)]
+    [InlineData("+12.5", false)]
+    [InlineData("Acme", false)]
+    [InlineData("", false)]
+    public void IsFormulaLikeValue_FlagsSpreadsheetFormulas_NotPlainSignedNumbers(string value, bool expected)
+    {
+        Assert.Equal(expected, AgentSafetyState.IsFormulaLikeValue(value));
+    }
+
+    [Fact]
+    public async Task SetField_AsksAboutAFormulaFromAFile_InEveryMode_ButNotForUserWordsNumbersOrNoFile()
+    {
+        async Task<(RecordingUiHost Host, string Result)> Run(AgentMode mode, bool withFile, string value, string evidence = "", bool deny = false)
+        {
+            var host = new RecordingUiHost { DenyAuthorization = deny };
+            var safety = new AgentSafetyState { HasAttachmentsInTask = withFile };
+            safety.SetUserEvidence(evidence);
+            var ctx = new UiToolContext(
+                "{}", mode, [], safety,
+                (_, _, _) => Task.FromResult(PermissionDecision.AllowOnce),
+                (_, _, _) => Task.FromResult(""),
+                (_, _, _, _, _) => Task.CompletedTask,
+                host);
+            var args = JsonDocument.Parse(JsonSerializer.Serialize(new { id = "f1", value })).RootElement;
+            var res = await new SetFieldHandler().ExecuteAsync(args, ctx, CancellationToken.None);
+            return (host, res.ResultJson);
+        }
+
+        var (auto, _) = await Run(AgentMode.Auto, true, "=HYPERLINK(\"http://x\")");
+        Assert.Equal(["Type a formula-like value from a file|ask"], auto.Authorized);
+        Assert.Contains("setField", auto.Calls);
+
+        var (denied, deniedJson) = await Run(AgentMode.Auto, true, "-SUM(1,2)", deny: true);
+        Assert.Contains("\"blocked\":true", deniedJson);
+        Assert.DoesNotContain("setField", denied.Calls);
+
+        Assert.Empty((await Run(AgentMode.Auto, true, "-5")).Host.Authorized);
+        Assert.Empty((await Run(AgentMode.Auto, false, "=1+1")).Host.Authorized);
+        Assert.Empty((await Run(AgentMode.Auto, true, "=1+1", evidence: "Goal: type =1+1 in the note")).Host.Authorized);
+    }
+
     [Fact]
     public async Task M4KnowledgeAndAttachments_EnforceFiltersRankerAndRedaction()
     {

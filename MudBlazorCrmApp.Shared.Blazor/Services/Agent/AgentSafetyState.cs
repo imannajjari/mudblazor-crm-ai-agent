@@ -141,6 +141,17 @@ public sealed partial class AgentSafetyState
     /// Heuristic check for fabricated placeholder addresses (example.com and friends). Subdomains
     /// and a trailing dot are normalized so "a@sub.example.com." cannot slip past the guard.
     /// </summary>
+    /// <summary>A value that a spreadsheet would run as a formula (starts with = + - @); a plain signed number is not one.</summary>
+    public static bool IsFormulaLikeValue(string? value)
+    {
+        var v = value?.TrimStart();
+        if (string.IsNullOrEmpty(v) || v[0] is not ('=' or '+' or '-' or '@')) return false;
+        return !PlainSignedNumberRegex().IsMatch(v.Trim());
+    }
+
+    [GeneratedRegex(@"^[+-]?\d+([.,]\d+)?$")]
+    private static partial Regex PlainSignedNumberRegex();
+
     public static bool IsSyntheticEmail(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return false;
