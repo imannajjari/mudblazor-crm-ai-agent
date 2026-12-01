@@ -570,8 +570,11 @@
     {
         try
         {
-            await JS.InvokeVoidAsync("crmAgentDriver.copyText", $"{email}\n{password}");
-            Snackbar.Add(L["HOME_DEMO_COPIED"], Severity.Success);
+            var ok = await JS.InvokeAsync<bool>("crmAgentDriver.copyText", $"{email}\n{password}");
+            if (ok)
+                Snackbar.Add(L["HOME_DEMO_COPIED"], Severity.Success);
+            else
+                Snackbar.Add($"{email} / {password}", Severity.Info);
         }
         catch
         {
