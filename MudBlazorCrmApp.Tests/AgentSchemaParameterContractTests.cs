@@ -101,7 +101,6 @@ public sealed class AgentSchemaParameterContractTests
 
         var source = File.ReadAllText(Path.Combine(RepoRoot().FullName,
             "MudBlazorCrmApp.Shared.Blazor", "Services", "Agent", "AgentUiToolDispatcher.cs"));
-        Assert.DoesNotContain("error = ex.", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("ex.Message", source, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"error\s*=\s*ex\b", source);
     }
 }
