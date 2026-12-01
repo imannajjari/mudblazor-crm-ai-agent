@@ -97,3 +97,18 @@ test('unknown buttons fail closed (ask) while unknown links are plain navigation
   assert.equal(classify('Send Report', 'link'), 'outbound');
   assert.equal(classify('Delete', 'link'), 'destructive');
 });
+
+test('only a trusted event may operate the mode picker', () => {
+  const inPicker = { closest: (sel: string) => (sel.includes('.agent-mode__menu') ? {} : null) };
+  const elsewhere = { closest: () => null };
+  assert.equal(agent.shouldDropModePickerEvent({ isTrusted: false, target: inPicker }), true);
+  assert.equal(agent.shouldDropModePickerEvent({ isTrusted: true, target: inPicker }), false);
+  assert.equal(agent.shouldDropModePickerEvent({ isTrusted: false, target: elsewhere }), false);
+  assert.equal(agent.shouldDropModePickerEvent(undefined), false);
+});
+
+test('the grid header "Add filter" only opens a filter row (read)', () => {
+  assert.equal(classify('Add filter', 'button'), 'read');
+  assert.equal(classify('Add filter', 'button', true), 'read');
+  assert.equal(classify('Add', 'button', true), 'save');
+});
