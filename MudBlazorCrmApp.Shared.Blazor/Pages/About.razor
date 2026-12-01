@@ -201,15 +201,25 @@
 
         @* Section 4: Example Prompts *@
         <MudPaper Outlined="true" Class="pa-5 pa-md-7 rounded-xl">
-            <div class="mb-5">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-1">
-                    <MudIcon Icon="@Icons.Material.Filled.TipsAndUpdates" Color="Color.Warning" />
-                    <MudText Typo="Typo.h5" Class="font-weight-bold">@L["ABOUT_TRY_TITLE"]</MudText>
-                </MudStack>
-                <MudText Typo="Typo.body2" Color="Color.Secondary">@L["ABOUT_TRY_SUBTITLE"]</MudText>
-            </div>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Spacing="2" Class="mb-5">
+                <div>
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-1">
+                        <MudIcon Icon="@Icons.Material.Filled.TipsAndUpdates" Color="Color.Warning" />
+                        <MudText Typo="Typo.h5" Class="font-weight-bold">@L["ABOUT_TRY_TITLE"]</MudText>
+                    </MudStack>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">@L["ABOUT_TRY_SUBTITLE"]</MudText>
+                </div>
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Filled.Refresh"
+                           OnClick="ShufflePrompts"
+                           data-testid="about-refresh-prompts">
+                    @L["ABOUT_TRY_REFRESH"]
+                </MudButton>
+            </MudStack>
             <MudGrid Spacing="3">
-                @foreach (var prompt in ExamplePrompts)
+                @foreach (var prompt in _visiblePrompts)
                 {
                     <MudItem xs="12" md="6">
                         <button type="button"
@@ -419,6 +429,8 @@
 
     private sealed record ExamplePromptItem(string Key, string Icon);
 
+    private const int VisiblePromptCount = 6;
+
     private static readonly ExamplePromptItem[] ExamplePrompts =
     [
         new("ABOUT_TRY_1", Icons.Material.Filled.BarChart),
@@ -431,7 +443,39 @@
         new("ABOUT_TRY_8", Icons.Material.Filled.PersonAdd),
         new("ABOUT_TRY_9", Icons.Material.Filled.ShowChart),
         new("ABOUT_TRY_10", Icons.Material.Filled.Psychology),
+        new("ABOUT_TRY_11", Icons.Material.Filled.Leaderboard),
+        new("ABOUT_TRY_12", Icons.Material.Filled.ViewKanban),
+        new("ABOUT_TRY_13", Icons.Material.Filled.Contacts),
+        new("ABOUT_TRY_14", Icons.Material.Filled.EventNote),
+        new("ABOUT_TRY_15", Icons.Material.Filled.CalendarMonth),
+        new("ABOUT_TRY_16", Icons.Material.Filled.MarkEmailRead),
+        new("ABOUT_TRY_17", Icons.Material.Filled.History),
+        new("ABOUT_TRY_18", Icons.Material.Filled.PieChart),
+        new("ABOUT_TRY_19", Icons.Material.Filled.AttachFile),
+        new("ABOUT_TRY_20", Icons.Material.Filled.Assessment),
     ];
+
+    private List<ExamplePromptItem> _visiblePrompts = [];
+
+    protected override void OnInitialized()
+    {
+        _visiblePrompts = ExamplePrompts.Take(VisiblePromptCount).ToList();
+    }
+
+    private void ShufflePrompts()
+    {
+        var currentKeys = _visiblePrompts.Select(p => p.Key).ToHashSet(StringComparer.Ordinal);
+        var fresh = ExamplePrompts.Where(p => !currentKeys.Contains(p.Key)).ToList();
+        var pool = fresh.Count >= VisiblePromptCount ? fresh : ExamplePrompts.ToList();
+
+        for (var i = pool.Count - 1; i > 0; i--)
+        {
+            var j = Random.Shared.Next(i + 1);
+            (pool[i], pool[j]) = (pool[j], pool[i]);
+        }
+
+        _visiblePrompts = pool.Take(VisiblePromptCount).ToList();
+    }
 
     private async Task OnPromptClicked(string promptKey)
     {
