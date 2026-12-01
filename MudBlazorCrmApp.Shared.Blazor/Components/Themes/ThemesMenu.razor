@@ -1,3 +1,5 @@
+@inject AppText L
+
 <MudDrawer Anchor="Anchor.End"
            @bind-Open="ThemingDrawerOpen"
            Elevation="1"
@@ -6,7 +8,7 @@
            Style="z-index: 1460;">
     <MudDrawerHeader Class="align-center">
         <MudText Typo="Typo.body1">
-            <b>Themes</b>
+            <b>@L["HEADER_THEMES"]</b>
         </MudText>
         <MudSpacer />
         <MudIconButton Color="Color.Default"

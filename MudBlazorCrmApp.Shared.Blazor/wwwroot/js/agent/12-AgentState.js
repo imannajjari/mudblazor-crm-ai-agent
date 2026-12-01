@@ -139,6 +139,11 @@
         if (atEnd) box.scrollTop = box.scrollHeight;
     }
 
+    function setDocumentDirection(lang, dir) {
+        document.documentElement.lang = String(lang || 'fa');
+        document.documentElement.dir = dir === 'ltr' ? 'ltr' : 'rtl';
+    }
+
     function loadPanelState(key) {
         try { return localStorage.getItem(String(key)) || ''; } catch { return ''; }
     }
@@ -150,7 +155,7 @@
     Object.assign(A, {
         savePanelState, loadPanelState, clearPanelState,
         mergePanelState, isPhone, measureAppbar, applyDockMode,
-        handleDockResize, bindDockEdge, growComposerBox,
+        handleDockResize, bindDockEdge, growComposerBox, setDocumentDirection,
     });
 
 })();

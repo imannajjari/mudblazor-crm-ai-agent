@@ -1,4 +1,4 @@
-﻿@using System.Security.Claims
+@using System.Security.Claims
 @using MudBlazorCrmApp.Shared.Blazor.Components.Themes
 @implements IDisposable
 @inject AppService AppService
@@ -372,7 +372,7 @@
         {
             var lang = L.Language;
             var dir = L.IsRtl ? "rtl" : "ltr";
-            await JSRuntime.InvokeVoidAsync("eval", $"document.documentElement.lang='{lang}';document.documentElement.dir='{dir}';");
+            await JSRuntime.InvokeVoidAsync("crmAgentDriver.setDocumentDirection", lang, dir);
         }
         catch (Exception ex)
         {

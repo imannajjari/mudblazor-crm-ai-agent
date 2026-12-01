@@ -35,7 +35,7 @@
         <MudButton OnClick="OnCancel" Disabled="_sending">@L["ACTION_CANCEL"]</MudButton>
         <MudButton Color="Color.Primary" OnClick="OnSend" Disabled="_sending"
                    StartIcon="@Icons.Material.Filled.Send">
-            @(_sending ? L["EMAIL_SENDING"] : L["AGENT_SEND"])
+            @(_sending ? L["EMAIL_SENDING"] : L["ACTION_SEND"])
         </MudButton>
     </DialogActions>
 </MudDialog>

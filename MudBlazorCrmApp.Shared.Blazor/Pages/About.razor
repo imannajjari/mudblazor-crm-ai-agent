@@ -1,7 +1,6 @@
 @page "/about"
 @inject AppText L
 @inject AgentClientService Agent
-@inject NavigationManager Navigation
 
 <PageTitle>@L["ABOUT_PAGE_TITLE"]</PageTitle>
 
@@ -66,15 +65,15 @@
                         </div>
                         <div class="about-orbit-pill about-orbit-pill--1">
                             <MudIcon Icon="@Icons.Material.Filled.BarChart" Size="Size.Small" Color="Color.Success" />
-                            <span>KPI &amp; Charts</span>
+                            <span>@L["ABOUT_PILL_KPI"]</span>
                         </div>
                         <div class="about-orbit-pill about-orbit-pill--2">
                             <MudIcon Icon="@Icons.Material.Filled.TouchApp" Size="Size.Small" Color="Color.Info" />
-                            <span>UI Automation</span>
+                            <span>@L["ABOUT_PILL_UI"]</span>
                         </div>
                         <div class="about-orbit-pill about-orbit-pill--3">
                             <MudIcon Icon="@Icons.Material.Filled.VerifiedUser" Size="Size.Small" Color="Color.Warning" />
-                            <span>Safe Guard</span>
+                            <span>@L["ABOUT_PILL_GUARD"]</span>
                         </div>
                     </div>
                 </MudItem>
