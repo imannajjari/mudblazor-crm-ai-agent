@@ -421,16 +421,34 @@ html, body {
     box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08) !important;
 }
 
+.mud-main-content {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.mud-main-content > .mud-container {
+    min-width: 0;
+    max-width: 100%;
+}
+
 .mud-card,
 /* The agent panel opts out of the global paper polish: its own floating shadow + 2px ring in
    agent-panel.css is what separates it from the page (user feedback 2026-11-29), and this rule's
    (0,2,0) !important shadow was overriding it. */
 .mud-paper.mud-elevation-1:not(.agent-panel__body),
 .mud-table {
+    max-width: 100%;
+    overflow: hidden;
     border-radius: 14px !important;
     border: 1px solid var(--mud-palette-lines-default);
     box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04) !important;
     transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.mud-table-container {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto !important;
 }
 
 .mud-table-root thead th {
