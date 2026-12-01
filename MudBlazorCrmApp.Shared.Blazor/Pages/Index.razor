@@ -407,8 +407,17 @@
 
             .home-aligned-card,
             .home-showcase-card {
-                text-align: start;
+                width: 100%;
+                height: 100%;
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: stretch !important;
+                text-align: start !important;
                 transition: transform 0.2s ease, box-shadow 0.2s ease;
+            }
+
+            .home-aligned-card {
+                min-height: 185px;
             }
 
             .home-aligned-card:hover,
@@ -425,6 +434,7 @@
                 align-items: center;
                 justify-content: center;
                 flex-shrink: 0;
+                margin-inline-end: auto;
             }
 
             .home-demo-card--admin {
