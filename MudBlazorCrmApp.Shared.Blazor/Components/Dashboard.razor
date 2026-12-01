@@ -1,4 +1,5 @@
-﻿@using MudBlazorCrmApp.Shared.Blazor.Models
+@inject AppText L
+@using MudBlazorCrmApp.Shared.Blazor.Models
 @inject IJSRuntime JSRuntime
 @inject IDialogService DialogService
 @inject ThemeService ThemeService
@@ -6,8 +7,8 @@
 
 <div class="dashboard-wrapper">
     <div class="controls">
-        <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Add" Color="MudBlazor.Color.Primary" OnClick="HandleAddCard">Add Card</MudButton>
-        <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.DeleteForever" Color="MudBlazor.Color.Primary" OnClick="HandleResetLayout">Reset Layout</MudButton>
+        <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Add" Color="MudBlazor.Color.Primary" OnClick="HandleAddCard">@L["COMP_ADD_CARD"]</MudButton>
+        <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.DeleteForever" Color="MudBlazor.Color.Primary" OnClick="HandleResetLayout">@L["COMP_RESET_LAYOUT"]</MudButton>
     </div>
 
     <div class="dashboard-container">
@@ -163,7 +164,7 @@
             { x => x.CardTitle, cardToDelete.Title }
         };
 
-        var dialogRef = await DialogService.ShowAsync<ConfirmDeleteDialog>("Confirm Deletion", parameters);
+        var dialogRef = await DialogService.ShowAsync<ConfirmDeleteDialog>(L["COMP_CONFIRM_DELETION"], parameters);
         var result = await dialogRef.Result;
 
         if (result is { Canceled: false })

@@ -1,12 +1,13 @@
-﻿<MudDialog>
+@inject AppText L
+<MudDialog>
     <DialogContent>
         <MudText>
-            This will permanently delete the "@CardTitle" card. Are you sure?
+            @string.Format(L["COMP_DELETE_CARD_CONFIRM"], CardTitle)
         </MudText>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Cancel">Cancel</MudButton>
-        <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="Confirm">Delete</MudButton>
+        <MudButton OnClick="Cancel">@L["ACTION_CANCEL"]</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="Confirm">@L["ACTION_DELETE"]</MudButton>
     </DialogActions>
 </MudDialog>
 

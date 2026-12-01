@@ -1,9 +1,10 @@
-﻿@inject AppService AppService
+@inject AppText L
+@inject AppService AppService
 @inject ISnackbar Snackbar
 @inject HttpClient HttpClient
 
 <MudDivider Class="my-3" />
-<MudText Typo="Typo.h6" Class="mb-2">Attachments</MudText>
+<MudText Typo="Typo.h6" Class="mb-2">@L["COMP_ATTACHMENTS"]</MudText>
 
 <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-2">
     <MudFileUpload T="IBrowserFile" FilesChanged="OnFileSelected" Accept="*/*">
@@ -39,7 +40,7 @@
 }
 else if (attachments != null)
 {
-    <MudText Typo="Typo.body2" Color="Color.Secondary">No attachments</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary">@L["COMP_NO_ATTACHMENTS"]</MudText>
 }
 
 @code {
@@ -83,7 +84,7 @@ else if (attachments != null)
         {
             await AppService.UploadAttachmentAsync(file, EntityType, EntityId);
             await LoadAttachments();
-            Snackbar.Add("File uploaded successfully", Severity.Success);
+            Snackbar.Add(L["COMP_FILE_UPLOADED"], Severity.Success);
         }
         catch (Exception ex)
         {
@@ -102,7 +103,7 @@ else if (attachments != null)
         {
             await AppService.DeleteAttachmentAsync(att.Id!.Value);
             attachments?.Remove(att);
-            Snackbar.Add("Attachment deleted", Severity.Success);
+            Snackbar.Add(L["COMP_ATTACHMENT_DELETED"], Severity.Success);
         }
         catch (Exception ex)
         {

@@ -128,10 +128,23 @@ public static partial class AgentClientTranscriptHelper
     public static string SerializeToolResult(string callId, string resultJson) =>
         JsonSerializer.Serialize(new { role = "tool", tool_call_id = callId, content = resultJson });
 
-    public static string AppendLedger(string summary, List<string> ledger, string? heading = null)
+    /// <summary>
+    /// A ledger line is stored as "AGENT_LEDGER_*|detail" so the action name follows the UI language
+    /// when it is shown; lines already written in a language (older chats, tests) pass through.
+    /// </summary>
+    public static string LocalizeLedgerItem(string item, Func<string, string> text)
+    {
+        var bar = item.IndexOf('|');
+        return bar > 0 && item.StartsWith("AGENT_LEDGER_", StringComparison.Ordinal)
+            ? text(item[..bar]) + item[bar..]
+            : item;
+    }
+
+    public static string AppendLedger(string summary, List<string> ledger, string? heading = null, Func<string, string>? text = null)
     {
         if (ledger.Count == 0) return summary;
-        var items = ledger.Where(l => !string.IsNullOrWhiteSpace(l)).Distinct(StringComparer.Ordinal).ToList();
+        var items = ledger.Where(l => !string.IsNullOrWhiteSpace(l)).Distinct(StringComparer.Ordinal)
+            .Select(l => text == null ? l : LocalizeLedgerItem(l, text)).ToList();
         if (items.Count == 0) return summary;
         var title = string.IsNullOrWhiteSpace(heading) ? "Actions performed in application:" : heading;
         if (summary.Contains(title, StringComparison.Ordinal)) return summary;
@@ -145,9 +158,10 @@ public static partial class AgentClientTranscriptHelper
     /// Assistant-side memory of a cancelled task: the actions it performed before the user
     /// stopped it. Returns null when nothing ran, so the caller only adds the stop notice.
     /// </summary>
-    public static string? BuildStopSummary(List<string> ledger, string heading)
+    public static string? BuildStopSummary(List<string> ledger, string heading, Func<string, string>? text = null)
     {
-        var items = ledger.Where(l => !string.IsNullOrWhiteSpace(l)).Distinct(StringComparer.Ordinal).ToList();
+        var items = ledger.Where(l => !string.IsNullOrWhiteSpace(l)).Distinct(StringComparer.Ordinal)
+            .Select(l => text == null ? l : LocalizeLedgerItem(l, text)).ToList();
         return items.Count == 0
             ? null
             : $"{heading}\n{string.Join("\n", items.Select(i => $"- {i}"))}";

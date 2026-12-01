@@ -1,7 +1,8 @@
+@inject AppText L
 @inject AppService AppService
 @inject ISnackbar Snackbar
 
-<MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">Tags</MudText>
+<MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">@L["ENT_TAGS"]</MudText>
 <MudChipSet T="string">
     @if (entityTags != null)
     {
@@ -15,7 +16,7 @@
 </MudChipSet>
 
 <MudStack Row="true" AlignItems="AlignItems.End" Class="mt-2">
-    <MudSelect T="long?" @bind-Value="selectedTagId" Label="Add Tag" AnchorOrigin="Origin.BottomCenter" Dense="true" Style="max-width:200px;">
+    <MudSelect T="long?" @bind-Value="selectedTagId" Label="@L["COMP_ADD_TAG"]" AnchorOrigin="Origin.BottomCenter" Dense="true" Style="max-width:200px;">
         @if (availableTags != null)
         {
             @foreach (var tag in availableTags)

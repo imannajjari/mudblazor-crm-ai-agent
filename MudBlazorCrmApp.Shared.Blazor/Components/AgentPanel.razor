@@ -162,7 +162,7 @@
                                 <ul data-testid="agent-ledger-wrote" style="margin:4px 0;padding-inline-start:22px;">
                                     @foreach (var item in Agent.LastLedger)
                                     {
-                                        <li>@item</li>
+                                        <li>@AgentClientTranscriptHelper.LocalizeLedgerItem(item, key => L[key])</li>
                                     }
                                 </ul>
                                 <ul data-testid="agent-ledger-opened" style="margin:4px 0;padding-inline-start:22px;">
