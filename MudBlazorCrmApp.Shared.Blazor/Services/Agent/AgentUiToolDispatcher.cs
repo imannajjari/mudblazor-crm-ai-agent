@@ -53,6 +53,7 @@ public sealed class AgentUiToolDispatcher(
     public bool IsVisionEnabled { get; set; } = true;
     public void ResetSafety() => ResetSafety(false, false, false);
     public void MarkRecordRead() => _safety.MarkRead();
+    public bool SavedThisTask => _safety.SavedThisTask;
     public string? CheckFinishAllowed() => _safety.CheckFinishOrNavAllowed();
     public void SetUserEvidence(string? evidence) => _safety.SetUserEvidence(evidence);
     public void AppendUserEvidence(string? text) => _safety.AppendUserEvidence(text);

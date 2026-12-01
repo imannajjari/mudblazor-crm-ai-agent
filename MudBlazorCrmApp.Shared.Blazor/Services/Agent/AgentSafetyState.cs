@@ -76,7 +76,8 @@ public sealed partial class AgentSafetyState
 
     public void MarkDirty() => HasUnsavedChanges = true;
     // Batch-scoped on purpose: one confirmation covers the whole attachment-backed import.
-    public void MarkSaved() => HasUnsavedChanges = false;
+    public void MarkSaved() { HasUnsavedChanges = false; SavedThisTask = true; }
+    public bool SavedThisTask { get; private set; }
     public void MarkRead() => HasReadBeforeDelete = true;
     public void MarkDeleteRefused() => DeleteRefused = true;
     public void MarkFileSaveConfirmed() => HasAskedFileSaveConfirm = true;
@@ -109,6 +110,7 @@ public sealed partial class AgentSafetyState
     public void Reset()
     {
         HasUnsavedChanges = false;
+        SavedThisTask = false;
         DeleteTaskRequested = false;
         HasReadBeforeDelete = false;
         DeleteRefused = false;
