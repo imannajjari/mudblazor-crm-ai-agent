@@ -421,7 +421,15 @@ html, body {
     box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08) !important;
 }
 
+.mud-layout {
+    height: 100vh;
+    overflow: hidden;
+}
+
 .mud-main-content {
+    height: 100vh;
+    overflow-y: auto;
+    overflow-x: hidden;
     min-width: 0;
     max-width: 100%;
 }
