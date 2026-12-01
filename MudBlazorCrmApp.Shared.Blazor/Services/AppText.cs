@@ -236,6 +236,7 @@ public class AppText
         ["UI_ADD_TASK"] = ("افزودن وظیفه", "Add Task"),
         ["UI_ADD_TEMPLATE"] = ("افزودن قالب", "Add Template"),
         ["UI_LOG_COMM"] = ("ثبت ارتباط", "Log Communication"),
+        ["UI_ATTACH_FILE"] = ("پیوست فایل", "Attach File"),
         ["UI_NO_EVENTS_DAY"] = ("رویدادی در این روز وجود ندارد", "No events on this day"),
 
         // Entities & Page Titles

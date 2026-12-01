@@ -37,10 +37,10 @@ public static class SeedData
         {
             if (isDevelopment)
             {
-                var devImageService = services.GetRequiredService<ImageService>();
-                await EnsureImanUserAsync(userManager, devImageService);
+                await EnsureImanUserAsync(userManager);
                 if (!ctx.Customer.Any() && !ctx.Lead.Any() && !ctx.Sale.Any())
                 {
+                    var devImageService = services.GetRequiredService<ImageService>();
                     await SeedSampleRecordsAsync(ctx, devImageService);
                 }
             }
@@ -161,10 +161,10 @@ public static class SeedData
         if (!normalCreate.Succeeded)
             SeedLog.Warning("Seed normal user not created: {Errors}", string.Join("; ", normalCreate.Errors.Select(e => e.Description)));
 
-        await EnsureImanUserAsync(userManager, imageService, photo);
+        await EnsureImanUserAsync(userManager, photo);
     }
 
-    private static async Task EnsureImanUserAsync(UserManager<ApplicationUser> userManager, ImageService imageService, string? photo = null)
+    private static async Task EnsureImanUserAsync(UserManager<ApplicationUser> userManager, string? photo = null)
     {
         var existing = await userManager.FindByEmailAsync("iman@example.com");
         if (existing != null)
@@ -184,6 +184,7 @@ public static class SeedData
             Photo = photo,
         };
 
+        // Use a policy-valid password and only grant the role when the user was actually created.
         var imanCreate = await userManager.CreateAsync(imanUser, "Iman@123!");
         if (imanCreate.Succeeded)
             await userManager.AddToRoleAsync(imanUser, "Administrator");
