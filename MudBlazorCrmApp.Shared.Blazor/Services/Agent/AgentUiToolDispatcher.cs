@@ -68,7 +68,7 @@ public sealed class AgentUiToolDispatcher(
 
     // The page list is sent only with the first snapshot of a task and with an explicit scan_screen;
     // later snapshots omit it (go_to_page resolves routes itself and returns the list on a miss).
-    public Task<string> CaptureSnapshotAsync(int maxRows, CancellationToken ct = default) => CaptureSnapshotCoreAsync(maxRows, true, ct);
+    public Task<string> CaptureSnapshotWithRoutesAsync(int maxRows, CancellationToken ct = default) => CaptureSnapshotCoreAsync(maxRows, true, ct);
 
     private async Task<string> CaptureSnapshotCoreAsync(int maxRows, bool includeNavRoutes, CancellationToken ct)
     {

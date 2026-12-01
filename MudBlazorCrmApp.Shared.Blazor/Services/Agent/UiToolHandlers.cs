@@ -17,7 +17,8 @@ public sealed record AttachmentDownloadDto(string? Id, string? FileName, string?
 public interface IAgentUiHost
 {
     Task<string> CaptureSnapshotAsync(CancellationToken ct = default);
-    Task<string> CaptureSnapshotAsync(int maxRows, CancellationToken ct = default) => CaptureSnapshotAsync(ct);
+    /// <summary>Snapshot that also lists the navigable pages; only the first snapshot of a task and scan_screen use it.</summary>
+    Task<string> CaptureSnapshotWithRoutesAsync(int maxRows, CancellationToken ct = default) => CaptureSnapshotAsync(ct);
     Task<(string? Route, NavRouteDto[] Available)> ResolveRouteAsync(string input, CancellationToken ct);
     Task<string> InvokeDriverStringAsync(string fn, CancellationToken ct, params object?[] args);
     Task InvokeDriverVoidAsync(string fn, CancellationToken ct, params object?[] args);
@@ -86,7 +87,7 @@ public sealed class ScanScreenHandler : IUiToolHandler
     {
         var rows = args.TryGetProperty("rows", out var rEl) && rEl.TryGetInt32(out var r) ? Math.Clamp(r, 1, 50) : 15;
         await ctx.Host.InvokeDriverVoidAsync("waitForSettle", ct, 800);
-        var snap = await ctx.Host.CaptureSnapshotAsync(rows, ct);
+        var snap = await ctx.Host.CaptureSnapshotWithRoutesAsync(rows, ct);
         ctx.Safety.MarkRead();
         ctx.Safety.ClearJustSavedNewRecord();
         return new(JsonSerializer.Serialize(new { ok = true, snapshot = ctx.Host.TryParseNode(snap) }), false, null, snap);
