@@ -59,6 +59,18 @@ public class AgentJsGraphContractTests
     }
 
     [Fact]
+    public void WaitForSettle_RequiresAQuietDomWindow_IgnoringPanelAndAttributeOnlyChanges()
+    {
+        var js = ReadAgentFile("agent", "01-AgentCore.js");
+
+        Assert.Contains("new MutationObserver(", js);
+        Assert.Contains("childList: true, subtree: true, characterData: true", js);
+        Assert.DoesNotContain("attributes: true", js);
+        Assert.Contains("!isExcluded(el)", js);
+        Assert.Contains("Date.now() - state.lastMutationAt >= QUIET_MS", js);
+    }
+
+    [Fact]
     public void Boot_ImportsEveryModuleInTheAgentFolder()
     {
         var agentDir = Path.Combine(LocateSharedBlazor().FullName, "wwwroot", "js", "agent");

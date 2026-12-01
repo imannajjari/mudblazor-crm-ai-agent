@@ -152,6 +152,16 @@ public sealed class SetFieldHandler : IUiToolHandler
             return new(JsonSerializer.Serialize(new { ok = false, blocked = true, reason = $"Synthetic email domain '{val}' is not allowed. Ask the user for the real value or leave the field blank." }), false, null, ctx.CurrentSnapshotJson);
         }
 
+        if (ctx.Safety.HasAttachmentsInTask && AgentSafetyState.IsFormulaLikeValue(val) && !ctx.Safety.IsUserQuote(val))
+        {
+            // A value that a spreadsheet would run as a formula, taken from a file, is asked about in every mode (fails closed).
+            var (route, inDialog) = ctx.Host.ReadUrlAndDialog(ctx.CurrentSnapshotJson);
+            var (allowed, blockReason) = await ctx.Host.AuthorizeAsync(
+                ctx.Mode, route, inDialog, "Type a formula-like value from a file", "ask", val, ctx.CurrentSnapshotJson, ctx.AskPermissionAsync, ct);
+            if (!allowed)
+                return new(JsonSerializer.Serialize(new { ok = false, blocked = true, reason = blockReason }), false, null, ctx.CurrentSnapshotJson);
+        }
+
         var isSensitive = AgentSafetyState.IsSensitiveField(ctx.CurrentSnapshotJson, id);
         var res = await ctx.Host.InvokeDriverStringAsync("setField", ct, id, val);
         var parsedRes = ctx.Host.TryParseNode(res);
@@ -164,7 +174,7 @@ public sealed class SetFieldHandler : IUiToolHandler
             ctx.Safety.MarkDirty();
             var fieldLabel = ctx.Host.LookupFieldLabel(ctx.CurrentSnapshotJson, id);
             var loggedVal = isSensitive ? "(hidden)" : val;
-            ctx.Ledger.Add($"مقداردهی فیلد|{fieldLabel}: «{loggedVal}»");
+            ctx.Ledger.Add($"AGENT_LEDGER_SET_FIELD|{fieldLabel}: «{loggedVal}»");
         }
         var snap = await ctx.Host.CaptureSnapshotAsync(ct);
         return new(JsonSerializer.Serialize(new { result = parsedRes, readBackMismatch = mismatch, snapshot = ctx.Host.TryParseNode(snap) }), false, null, snap);
@@ -224,7 +234,7 @@ public sealed class PickOptionHandler : IUiToolHandler
         {
             ctx.Safety.MarkDirty();
             var summaryOpt = optList is { Length: > 0 } ? string.Join(", ", optList) : opt;
-            ctx.Ledger.Add($"انتخاب گزینه|{summaryOpt}");
+            ctx.Ledger.Add($"AGENT_LEDGER_PICK_OPTION|{summaryOpt}");
         }
         var snap = await ctx.Host.CaptureSnapshotAsync(ct);
         return new(JsonSerializer.Serialize(new { result = ctx.Host.TryParseNode(res), snapshot = ctx.Host.TryParseNode(snap) }), false, null, snap);
@@ -326,7 +336,7 @@ public sealed class ClickActionHandler : IUiToolHandler
             : null;
         var res = await ctx.Host.InvokeDriverStringAsync("clickAction", ct, id);
         var targetNote = string.IsNullOrWhiteSpace(targetName) ? "" : $" ({targetName})";
-        ctx.Ledger.Add($"کلیک دکمه|{actionText}{targetNote} [{risk}]");
+        ctx.Ledger.Add($"AGENT_LEDGER_CLICK|{actionText}{targetNote} [{risk}]");
         // A destructive click fires an async API call; its toast (success or "قابل حذف نیست")
         // renders after the fetch settles. Wait for it to appear instead of sleeping blindly.
         if (risk == "destructive")
@@ -558,7 +568,7 @@ public sealed class MoveDashboardCardHandler : IUiToolHandler
 
         var res = await ctx.Host.InvokeDriverStringAsync("swapDashboardCards", ct, card, other);
         if (UiToolArgs.IsOk(res, ctx.Host))
-            ctx.Ledger.Add($"جابه‌جایی کارت|{card} ↔ {other}");
+            ctx.Ledger.Add($"AGENT_LEDGER_MOVE_CARD|{card} ↔ {other}");
         var snap = await ctx.Host.CaptureSnapshotAsync(ct);
         return new(JsonSerializer.Serialize(new { result = ctx.Host.TryParseNode(res), snapshot = ctx.Host.TryParseNode(snap) }), false, null, snap);
     }

@@ -1,3 +1,4 @@
+@inject AppText L
 @inject AppService AppService
 @inject ISnackbar Snackbar
 
@@ -7,11 +8,11 @@
 }
 else if (events.Count == 0)
 {
-    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="my-4">No activity history yet.</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="my-4">@L["COMP_NO_ACTIVITY"]</MudText>
 }
 else
 {
-    <MudText Typo="Typo.h6" Class="mt-6 mb-2">Activity Timeline</MudText>
+    <MudText Typo="Typo.h6" Class="mt-6 mb-2">@L["COMP_ACTIVITY_TIMELINE"]</MudText>
     <MudTimeline TimelinePosition="TimelinePosition.Start">
         @foreach (var evt in events)
         {

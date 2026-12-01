@@ -357,7 +357,7 @@ public sealed class AgentClientService(
             run.Close(AgentTaskOutcomeMemory.Stopped);
             if (run.ChatKey == CurrentChatKey)
             {
-                var stopSummary = AgentClientTranscriptHelper.BuildStopSummary(ledger, appText["AGENT_STOPPED_ACTIONS"]);
+                var stopSummary = AgentClientTranscriptHelper.BuildStopSummary(ledger, appText["AGENT_STOPPED_ACTIONS"], k => appText[k]);
                 if (stopSummary != null) _entries.Add(new AgentChatEntry("assistant", stopSummary));
                 _entries.Add(new AgentChatEntry("info", appText["AGENT_STOPPED"]));
             }
@@ -479,7 +479,7 @@ public sealed class AgentClientService(
                 if (string.IsNullOrWhiteSpace(textReply)) run.Close(AgentTaskOutcomeMemory.Blocked, "empty reply");
                 else if (unsavedAfterRetries) run.Close(AgentTaskOutcomeMemory.Blocked, "unsaved changes");
                 else run.Close(AgentTaskOutcomeMemory.Done);
-                var summary = AgentClientTranscriptHelper.AppendLedger(summaryText, ledger, appText["AGENT_ACTIONS_DONE"]);
+                var summary = AgentClientTranscriptHelper.AppendLedger(summaryText, ledger, appText["AGENT_ACTIONS_DONE"], k => appText[k]);
                 _entries.Add(new AgentChatEntry("assistant", summary));
                 return summary;
             }
@@ -604,7 +604,7 @@ public sealed class AgentClientService(
             if (isFinish)
             {
                 run.Close(AgentTaskOutcomeMemory.Done);
-                var finalSummary = AgentClientTranscriptHelper.AppendLedger(summary ?? string.Empty, ledger, appText["AGENT_ACTIONS_DONE"]);
+                var finalSummary = AgentClientTranscriptHelper.AppendLedger(summary ?? string.Empty, ledger, appText["AGENT_ACTIONS_DONE"], k => appText[k]);
                 _entries.Add(new AgentChatEntry("assistant", finalSummary));
                 return (true, finalSummary, snapshotJson);
             }
