@@ -30,7 +30,7 @@
 - **Merged to `main`:** PR #6 (phases 0-2: safety fixes, residual tests, server-side per-task tally `AgentTaskBudgetTracker`, mode-picker untrusted-event guard) and PR #8 (phases 3-6: marker-parity and price tests, `e2e/src/safetySet.md`, status blocks in `docs/blueprint-gap-analysis.md`). Baseline: `dotnet test` = **323 passed, 0 failed**; `e2e/src/riskClassifier.test.ts` = 14 passed.
 - **Decided:** D-P1 keep the static price table (unknown model = configured fallback price); D-P3 no change to the `CLAUDE.md` demo-scope list; 2.5 JS guard on the mode picker; 2.7 server tally.
 - **Open (not done):**
-  - Phase 3: `navRoutes` is sent on every snapshot; `aria-rowcount` and window width missing; `go_to_page` settles with a timer; no editable grid cells; `clear_filters` asks no permission.
+  - Phase 3: `go_to_page` settles with a timer; no editable grid cells. (PR #10 fixes: `navRoutes` only on the first snapshot and `scan_screen`; `viewportWidth` and `ariaRowCount` in the snapshot; `clear_filters` asks light permission; multi-select `pick_option` keeps ticked options. Remove this note once #10 is merged.)
   - Phase 4: no BM25 help ranker, `HelpSessionStore` or help circuit breaker; side prompts are inline; some Persian/English literals remain (129 `AGENT_*` keys).
   - Phase 6: no real 40-question set; no JS unit tests for fields/snapshot; no three-layer Playwright assertions or negative control; live specs only for S03 and S04.
   - Unverified: 2.2, 2.3, 2.6, 2.8. Medium findings kept: `set_field` toggles a multi-select off if the value is already selected; `openCombo` reads any open popover; `MarkJustSavedNewRecord` may block a legitimate second Add.
