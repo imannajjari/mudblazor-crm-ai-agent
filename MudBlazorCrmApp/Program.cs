@@ -187,6 +187,7 @@ builder.Services.AddSingleton<IAgentRateLimiter, MemoryCacheRateLimiter>();
 builder.Services.AddSingleton<AgentTaskBudgetTracker>();
 builder.Services.AddSingleton<IAgentHelpCatalog, AgentHelpService>();
 builder.Services.AddSingleton<HelpSessionStore>();
+builder.Services.AddSingleton<SideCallCircuitBreaker>();
 builder.Services.AddSingleton<AgentAttachmentPolicy>();
 builder.Services.AddScoped<AgentUsageCounter>();
 builder.Services.AddScoped<AgentHelpLlmAdvisor>();

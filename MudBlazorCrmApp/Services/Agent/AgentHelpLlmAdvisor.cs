@@ -12,7 +12,8 @@ public sealed class AgentHelpLlmAdvisor(
     IAgentLlmProvider provider,
     IAgentHelpCatalog helpCatalog,
     ILogger<AgentHelpLlmAdvisor> logger,
-    IOptions<AgentOptions>? optionsAccessor = null)
+    IOptions<AgentOptions>? optionsAccessor = null,
+    SideCallCircuitBreaker? breaker = null)
 {
     public async Task<string> ExtractKeywordsAsync(string question, CancellationToken ct)
     {
@@ -66,11 +67,18 @@ public sealed class AgentHelpLlmAdvisor(
 
     private async Task<(string? Text, AgentUsageModel Usage)> CompleteTextSideCallAsync(List<JsonObject> messages, CancellationToken ct)
     {
+        if (breaker?.IsOpen == true) return (null, new AgentUsageModel());
         try
         {
             var fastModel = optionsAccessor?.Value.FastModel;
             var result = await provider.CompleteAsync(messages, tools: null, fastModel, ct);
-            if (result.Error != null || string.IsNullOrWhiteSpace(result.AssistantJson))
+            if (result.Error != null)
+            {
+                breaker?.RecordFailure();
+                return (null, result.Usage);
+            }
+            breaker?.RecordSuccess();
+            if (string.IsNullOrWhiteSpace(result.AssistantJson))
                 return (null, result.Usage);
 
             using var doc = JsonDocument.Parse(result.AssistantJson);
@@ -80,6 +88,7 @@ public sealed class AgentHelpLlmAdvisor(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            breaker?.RecordFailure();
             logger.LogDebug(ex, "Help LLM side call failed; falling back to local guide text.");
             return (null, new AgentUsageModel());
         }
