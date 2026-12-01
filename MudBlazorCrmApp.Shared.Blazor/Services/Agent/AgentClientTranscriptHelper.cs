@@ -87,36 +87,44 @@ public static partial class AgentClientTranscriptHelper
         }
     }
 
+    private static readonly JsonSerializerOptions RelaxedJson = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private const string PrunedSnapshot = "[older snapshot omitted]";
+
     /// <summary>
     /// Every UI tool result embeds a full screen snapshot. Only the newest one is current, so older
     /// ones are dropped from the history sent to the model (they dominate the input tokens).
+    /// Messages are matched by parsing, so the word "snapshot" inside a toast never counts.
     /// </summary>
     public static void PruneOldToolSnapshots(List<string> messages, ILogger? logger = null)
     {
-        var last = -1;
-        for (var i = messages.Count - 1; i >= 0; i--)
+        var holders = new List<(int Index, JsonObject Outer, JsonObject Inner)>();
+        for (var i = 0; i < messages.Count; i++)
         {
-            if (messages[i].Contains("\"role\":\"tool\"", StringComparison.Ordinal) && messages[i].Contains("snapshot", StringComparison.Ordinal)) { last = i; break; }
-        }
-        for (var i = 0; i < last; i++)
-        {
-            if (!messages[i].Contains("\"role\":\"tool\"", StringComparison.Ordinal) || !messages[i].Contains("snapshot", StringComparison.Ordinal)) continue;
+            if (!messages[i].Contains("snapshot", StringComparison.Ordinal) ||
+                !messages[i].Contains("\"tool\"", StringComparison.Ordinal)) continue;
             try
             {
                 if (JsonNode.Parse(messages[i]) is not JsonObject obj || obj["role"]?.GetValue<string>() != "tool") continue;
                 var content = obj["content"]?.GetValue<string>();
                 if (content is null || JsonNode.Parse(content) is not JsonObject inner || !inner.ContainsKey("snapshot")) continue;
-                inner["snapshot"] = "[older snapshot omitted]";
-                obj["content"] = inner.ToJsonString();
-                messages[i] = obj.ToJsonString();
+                holders.Add((i, obj, inner));
             }
             catch (Exception ex) when (ex is JsonException or InvalidOperationException)
             {
                 logger?.LogDebug(ex, "Skipped transcript entry while pruning snapshots.");
             }
         }
-    }
 
+        // The newest holder keeps its snapshot; every earlier one is replaced once.
+        for (var h = 0; h < holders.Count - 1; h++)
+        {
+            var (index, outer, inner) = holders[h];
+            if (inner["snapshot"] is JsonValue v && v.TryGetValue<string>(out var s) && s == PrunedSnapshot) continue;
+            inner["snapshot"] = PrunedSnapshot;
+            outer["content"] = inner.ToJsonString(RelaxedJson);
+            messages[index] = outer.ToJsonString(RelaxedJson);
+        }
+    }
     public static string SerializeToolResult(string callId, string resultJson) =>
         JsonSerializer.Serialize(new { role = "tool", tool_call_id = callId, content = resultJson });
 
