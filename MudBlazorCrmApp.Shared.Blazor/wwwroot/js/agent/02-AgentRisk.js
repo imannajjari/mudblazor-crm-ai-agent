@@ -46,10 +46,17 @@
 
     const hasAny = (t, words) => words.some(k => t.includes(k));
 
+    // A list's Add button only opens an empty form; the Add of an open form saves. Labels that only
+    // open a form are read when no form is open (formOpen === false), so they never ask.
+    const OPEN_FORM_RE = /^(\+\s*)?(add|new|create)( new)?$/;
+    const FA_OPEN_FORM_RE = /^(افزودن|جدید|ایجاد)( جدید)?$/;
+
+    // formOpen: true/false from the snapshot (isFormOpen). Omitted = unknown, so the save rules apply.
     // kind: 'link' | 'button' (optional). A link with an unknown label is plain navigation, so it is
     // "read"; a button with an unknown label stays "ask". Delete/outbound/write words always win.
-    function classifyRisk(label, kind) {
+    function classifyRisk(label, kind, formOpen) {
         const t = A.cleanText(label).toLowerCase();
+        if (formOpen === false && (OPEN_FORM_RE.test(t) || FA_OPEN_FORM_RE.test(t))) return 'read';
         if (DESTRUCTIVE_RE.test(t) || hasAny(t, FA_DESTRUCTIVE)) return 'destructive';
         if (CONFIRM_RE.test(t) || t === 'بله') return 'confirm';
         if (OUTBOUND_RE.test(t) || hasAny(t, FA_OUTBOUND)) return 'outbound';
@@ -62,6 +69,22 @@
         return kind === 'link' ? 'read' : 'ask';
     }
 
-    Object.assign(A, { classifyRisk, isSensitiveLabel });
+    // True when a visible input of the page or dialog is a form field: list search boxes, grid
+    // toolbars and grid header filters do not count, so an Add button on a list stays a plain open.
+    const SEARCH_PLACEHOLDER_RE = /جستجو|search/i;
+    // Fail-closed: a dialog, a <form>, a checkbox/switch/file input all count as an open form, so an
+    // Add button there keeps its save risk.
+    function isFormOpen(root) {
+        if (root.matches?.('.mud-dialog') || root.closest?.('.mud-dialog')) return true;
+        if (root.querySelector('form, .mud-form, input[type=file], .mud-checkbox, .mud-switch')) return true;
+        return Array.from(root.querySelectorAll('.mud-input-control')).some(ctrl => {
+            if (!A.isVisible(ctrl) || ctrl.closest('.mud-toolbar, .mud-table-toolbar, .mud-table-head, .mud-table-pagination')) return false;
+            const input = ctrl.querySelector('input.mud-input-slot, textarea.mud-input-slot');
+            if (!input || input.type === 'hidden') return false;
+            return !SEARCH_PLACEHOLDER_RE.test(input.getAttribute('placeholder') || input.getAttribute('aria-label') || '');
+        });
+    }
+
+    Object.assign(A, { classifyRisk, isSensitiveLabel, isFormOpen });
 
 })();

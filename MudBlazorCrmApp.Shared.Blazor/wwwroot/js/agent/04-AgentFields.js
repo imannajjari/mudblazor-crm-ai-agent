@@ -29,9 +29,12 @@
         }
         const isDate = !!el.closest('.mud-picker') || !!input.closest('.mud-picker');
         const isAuto = el.classList?.contains('mud-autocomplete') || !!input.closest('.mud-autocomplete');
-        if (input.disabled || (!isDate && input.readOnly)) {
+        // A MudSelect's input is always readonly: its value is chosen from the list, so it is picked here.
+        const isSelect = !!el.closest?.('.mud-select') || el.classList?.contains('mud-select');
+        if (input.disabled || (!isDate && !isSelect && input.readOnly)) {
             return JSON.stringify({ ok: false, error: 'Field is disabled or read-only: ' + id });
         }
+        if (isSelect) return pickFromSelect(id, value);
 
         if (input.type === 'checkbox') {
             const norm = A.cleanText(String(value ?? '')).toLowerCase();
@@ -95,11 +98,53 @@
         if (!el || !document.contains(el)) {
             return JSON.stringify({ ok: false, error: 'Combo id not found: ' + id });
         }
+        // A multi-select stays open after a pick, and a second click on its input closes it again:
+        // when this field's list is still open, its options are read instead of clicking.
+        const alreadyOpen = A._state.openCombo === el ? A.getOpenComboOptions() : [];
+        if (alreadyOpen.length) return JSON.stringify({ ok: true, id, lookupOptions: alreadyOpen });
         const target = el.querySelector('.mud-input-slot') || el;
-        target.click();
-        await A.waitForSettle(500);
-        const options = A.getOpenComboOptions();
+        pressLikeUser(target);
+        const options = await waitForComboOptions(2500);
+        A._state.openCombo = el;
         return JSON.stringify({ ok: true, id, lookupOptions: options });
+    }
+
+    // MudSelect opens on the press of a real mouse (mousedown, then click); a bare click() does not open it.
+    function pressLikeUser(el) {
+        const opts = { bubbles: true, cancelable: true, view: window, button: 0 };
+        el.dispatchEvent(new PointerEvent('pointerdown', opts));
+        el.dispatchEvent(new MouseEvent('mousedown', opts));
+        el.dispatchEvent(new PointerEvent('pointerup', opts));
+        el.dispatchEvent(new MouseEvent('mouseup', opts));
+        el.dispatchEvent(new MouseEvent('click', opts));
+    }
+
+    async function waitForComboOptions(maxMs) {
+        const end = Date.now() + maxMs;
+        let options = A.getOpenComboOptions();
+        while (!options.length && Date.now() < end) {
+            await new Promise(r => setTimeout(r, 100));
+            options = A.getOpenComboOptions();
+        }
+        return options;
+    }
+
+    // set_field on a select: open its list, pick the one text, close a list that a multi-select keeps open.
+    async function pickFromSelect(id, value) {
+        const opened = JSON.parse(await openCombo(id));
+        if (!opened.lookupOptions?.length) {
+            return JSON.stringify({ ok: false, error: 'The dropdown did not open or shows no options: ' + id });
+        }
+        const picked = JSON.parse(await pickOption(String(value ?? ''), false));
+        if (A.getOpenComboOptions().length) await closeCombo();
+        const el = A.resolveElement(id);
+        const input = el?.querySelector('input.mud-input-slot') ?? el;
+        return JSON.stringify({
+            ok: !!picked.ok,
+            id,
+            fieldValue: input?.value ?? '',
+            ...(picked.ok ? {} : { error: picked.error })
+        });
     }
 
     async function pickOption(optionTextOrIndex, multiSelect, extraOptions) {
@@ -155,6 +200,7 @@
     }
 
     async function closeCombo() {
+        A._state.openCombo = null;
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await A.waitForSettle(300);
         return JSON.stringify({ ok: true });
