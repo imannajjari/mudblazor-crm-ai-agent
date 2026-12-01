@@ -128,6 +128,22 @@ public static partial class AgentClientTranscriptHelper
     public static string SerializeToolResult(string callId, string resultJson) =>
         JsonSerializer.Serialize(new { role = "tool", tool_call_id = callId, content = resultJson });
 
+    public const int MaxEmptyReplyRetries = 2;
+    public const int MaxFinishNudges = 2;
+
+    /// <summary>
+    /// What the step loop does with a step that came back without tool calls: ask again after an empty
+    /// reply, send a text-only reply back while the form still has unsaved changes (the model must save or
+    /// cancel first), and only then end the task, as blocked when the form is still unsaved.
+    /// </summary>
+    public static TextReplyAction DecideTextReply(string? textReply, string? unsavedError, int emptyRetries, int finishNudges)
+    {
+        if (string.IsNullOrWhiteSpace(textReply))
+            return emptyRetries < MaxEmptyReplyRetries ? TextReplyAction.RetryEmpty : TextReplyAction.BlockedEmpty;
+        if (unsavedError == null) return TextReplyAction.Done;
+        return finishNudges < MaxFinishNudges ? TextReplyAction.NudgeUnsaved : TextReplyAction.BlockedUnsaved;
+    }
+
     public static string AppendLedger(string summary, List<string> ledger, string? heading = null)
     {
         if (ledger.Count == 0) return summary;
@@ -269,4 +285,13 @@ public static partial class AgentClientTranscriptHelper
             logger?.LogDebug(ex, "Skipped malformed prior assistant JSON.");
         }
     }
+}
+
+public enum TextReplyAction
+{
+    RetryEmpty,
+    BlockedEmpty,
+    NudgeUnsaved,
+    BlockedUnsaved,
+    Done
 }

@@ -450,34 +450,30 @@ public sealed class AgentClientService(
                 return string.Empty;
             }
 
-            var unsavedAfterRetries = false;
             if (toolCalls.Count == 0)
             {
-                if (string.IsNullOrWhiteSpace(textReply))
+                var unsavedErr = string.IsNullOrWhiteSpace(textReply) ? null : toolDispatcher.CheckFinishAllowed();
+                var action = AgentClientTranscriptHelper.DecideTextReply(textReply, unsavedErr, emptyRetries, finishRetries);
+                if (action is TextReplyAction.RetryEmpty or TextReplyAction.BlockedEmpty)
                 {
                     // Remove empty assistant turn before retry/fallback so providers do not reject empty assistant messages.
                     messages.RemoveAt(messages.Count - 1);
-                    if (emptyRetries < 2)
+                    if (action == TextReplyAction.RetryEmpty)
                     {
                         emptyRetries++;
                         messages.Add(AgentClientTranscriptHelper.SerializeEmptyReplyRetry());
                         continue;
                     }
                 }
-                else
+                if (action == TextReplyAction.NudgeUnsaved)
                 {
-                    var unsavedErr = toolDispatcher.CheckFinishAllowed();
-                    if (unsavedErr != null && finishRetries < 2)
-                    {
-                        finishRetries++;
-                        messages.Add(AgentClientTranscriptHelper.SerializeFinishBlockedNudge(unsavedErr));
-                        continue;
-                    }
-                    unsavedAfterRetries = unsavedErr != null;
+                    finishRetries++;
+                    messages.Add(AgentClientTranscriptHelper.SerializeFinishBlockedNudge(unsavedErr!));
+                    continue;
                 }
-                var summaryText = string.IsNullOrWhiteSpace(textReply) ? appText["AGENT_EMPTY_REPLY"] : textReply;
-                if (string.IsNullOrWhiteSpace(textReply)) run.Close(AgentTaskOutcomeMemory.Blocked, "empty reply");
-                else if (unsavedAfterRetries) run.Close(AgentTaskOutcomeMemory.Blocked, "unsaved changes");
+                var summaryText = action == TextReplyAction.BlockedEmpty ? appText["AGENT_EMPTY_REPLY"] : textReply;
+                if (action == TextReplyAction.BlockedEmpty) run.Close(AgentTaskOutcomeMemory.Blocked, "empty reply");
+                else if (action == TextReplyAction.BlockedUnsaved) run.Close(AgentTaskOutcomeMemory.Blocked, "unsaved changes");
                 else run.Close(AgentTaskOutcomeMemory.Done);
                 var summary = AgentClientTranscriptHelper.AppendLedger(summaryText, ledger, appText["AGENT_ACTIONS_DONE"]);
                 _entries.Add(new AgentChatEntry("assistant", summary));
