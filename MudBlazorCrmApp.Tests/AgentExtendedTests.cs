@@ -288,10 +288,40 @@ public class AgentExtendedTests
         {
             Enabled = true, Provider = provider, BaseUrl = baseUrl, AttachmentsEnabled = attachmentsEnabled
         });
-        var controller = new AgentController(null!, new AgentAttachmentPolicy(opts), opts);
+        var controller = new AgentController(null!, new AgentAttachmentPolicy(opts), opts)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "u1")], "test")) }
+            }
+        };
 
         var ok = Assert.IsType<OkObjectResult>(controller.Status().Result);
         Assert.Equal(expected, Assert.IsType<AgentStatusModel>(ok.Value).AttachmentsEnabled);
+    }
+
+    [Fact]
+    public void Status_ForAnAnonymousCaller_ReturnsOnlyTheEnabledFlag()
+    {
+        var opts = Options.Create(new AgentOptions
+        {
+            Enabled = true, MaxTaskSteps = 7, MaxTaskCostUsd = 3.21m, ShowCost = false, Vision = false
+        });
+        var controller = new AgentController(null!, new AgentAttachmentPolicy(opts), opts)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
+
+        var model = Assert.IsType<AgentStatusModel>(Assert.IsType<OkObjectResult>(controller.Status().Result).Value);
+
+        Assert.True(model.UseAgent);
+        var defaults = new AgentStatusModel();
+        Assert.Equal(defaults.MaxTaskSteps, model.MaxTaskSteps);
+        Assert.Equal(defaults.MaxTaskCostUsd, model.MaxTaskCostUsd);
+        Assert.Equal(defaults.ShowCost, model.ShowCost);
+        Assert.Equal(defaults.Vision, model.Vision);
+        Assert.Equal(defaults.MaxPriorTurns, model.MaxPriorTurns);
+        Assert.Equal(defaults.MaxTaskModelCalls, model.MaxTaskModelCalls);
     }
 
     [Fact]
