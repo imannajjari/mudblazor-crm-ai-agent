@@ -1,0 +1,361 @@
+@page "/about"
+@inject AppText L
+@inject AgentClientService Agent
+
+<PageTitle>@L["ABOUT_PAGE_TITLE"]</PageTitle>
+
+<div class="about-page">
+    <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-4">
+
+        @* Hero Section *@
+        <MudPaper Elevation="0" Class="about-hero pa-6 pa-md-10 mb-6 rounded-xl">
+            <MudGrid Spacing="4" Class="align-center">
+                <MudItem xs="12" md="8">
+                    <MudChip T="string"
+                             Color="Color.Primary"
+                             Variant="Variant.Filled"
+                             Size="Size.Small"
+                             Icon="@Icons.Material.Filled.AutoAwesome"
+                             Class="mb-3 about-hero-badge">
+                        @L["ABOUT_HERO_BADGE"]
+                    </MudChip>
+                    <MudText Typo="Typo.h3" Class="about-hero-title mb-3">
+                        @L["ABOUT_HERO_TITLE"]
+                    </MudText>
+                    <MudText Typo="Typo.body1" Class="about-hero-desc mb-6">
+                        @L["ABOUT_HERO_DESC"]
+                    </MudText>
+                    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
+                        <AuthorizeView>
+                            <Authorized>
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Primary"
+                                           Size="Size.Large"
+                                           StartIcon="@Icons.Material.Filled.SmartToy"
+                                           Class="rounded-lg px-6"
+                                           OnClick="OpenAgentDrawer">
+                                    @L["ABOUT_CTA_OPEN_AGENT"]
+                                </MudButton>
+                                <MudButton Variant="Variant.Outlined"
+                                           Color="Color.Primary"
+                                           Size="Size.Large"
+                                           StartIcon="@Icons.Material.Filled.Dashboard"
+                                           Class="rounded-lg px-6"
+                                           Href="/crmdashboard">
+                                    @L["ABOUT_CTA_DASHBOARD"]
+                                </MudButton>
+                            </Authorized>
+                            <NotAuthorized>
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Primary"
+                                           Size="Size.Large"
+                                           StartIcon="@Icons.Material.Filled.Login"
+                                           Class="rounded-lg px-6"
+                                           Href="/login">
+                                    @L["ABOUT_CTA_LOGIN"]
+                                </MudButton>
+                            </NotAuthorized>
+                        </AuthorizeView>
+                    </MudStack>
+                </MudItem>
+                <MudItem xs="12" md="4" Class="d-flex justify-center">
+                    <div class="about-hero-visual">
+                        <div class="about-bot-orb">
+                            <MudIcon Icon="@Icons.Material.Filled.SmartToy" Class="about-bot-icon" />
+                        </div>
+                        <div class="about-orbit-pill about-orbit-pill--1">
+                            <MudIcon Icon="@Icons.Material.Filled.BarChart" Size="Size.Small" Color="Color.Success" />
+                            <span>@L["ABOUT_PILL_KPI"]</span>
+                        </div>
+                        <div class="about-orbit-pill about-orbit-pill--2">
+                            <MudIcon Icon="@Icons.Material.Filled.TouchApp" Size="Size.Small" Color="Color.Info" />
+                            <span>@L["ABOUT_PILL_UI"]</span>
+                        </div>
+                        <div class="about-orbit-pill about-orbit-pill--3">
+                            <MudIcon Icon="@Icons.Material.Filled.VerifiedUser" Size="Size.Small" Color="Color.Warning" />
+                            <span>@L["ABOUT_PILL_GUARD"]</span>
+                        </div>
+                    </div>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+
+        @* Quick Stats Strip *@
+        <MudGrid Spacing="3" Class="mb-8">
+            <MudItem xs="6" md="3">
+                <MudPaper Outlined="true" Class="about-stat-card pa-4 rounded-xl text-center">
+                    <MudText Typo="Typo.h4" Color="Color.Primary" Class="font-weight-bold">15+</MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">@L["ABOUT_STAT_MODULES"]</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Outlined="true" Class="about-stat-card pa-4 rounded-xl text-center">
+                    <MudText Typo="Typo.h4" Color="Color.Secondary" Class="font-weight-bold">35+</MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">@L["ABOUT_STAT_TOOLS"]</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Outlined="true" Class="about-stat-card pa-4 rounded-xl text-center">
+                    <MudText Typo="Typo.h4" Color="Color.Success" Class="font-weight-bold">4</MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">@L["ABOUT_STAT_MODES"]</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Outlined="true" Class="about-stat-card pa-4 rounded-xl text-center">
+                    <MudText Typo="Typo.h4" Color="Color.Info" Class="font-weight-bold">FA / EN</MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">@L["ABOUT_STAT_LANGS"]</MudText>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        @* Section 1: What is the App? *@
+        <div class="mb-8">
+            <div class="about-section-header mb-5">
+                <MudText Typo="Typo.h4" Class="font-weight-bold mb-2">@L["ABOUT_APP_SECTION_TITLE"]</MudText>
+                <MudText Typo="Typo.body1" Color="Color.Secondary">@L["ABOUT_APP_SECTION_SUBTITLE"]</MudText>
+            </div>
+            <MudGrid Spacing="3">
+                @foreach (var item in AppModules)
+                {
+                    <MudItem xs="12" sm="6" md="4">
+                        <MudCard Outlined="true" Class="about-feature-card rounded-xl h-100">
+                            <MudCardContent Class="pa-5">
+                                <div class="about-icon-badge mb-4" style="@($"background: {item.BgColor}; color: {item.FgColor};")">
+                                    <MudIcon Icon="@item.Icon" Size="Size.Medium" />
+                                </div>
+                                <MudText Typo="Typo.h6" Class="font-weight-bold mb-2">@L[item.TitleKey]</MudText>
+                                <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">
+                                    @L[item.DescKey]
+                                </MudText>
+                            </MudCardContent>
+                        </MudCard>
+                    </MudItem>
+                }
+            </MudGrid>
+        </div>
+
+        @* Section 2: AI Agent Capabilities *@
+        <MudPaper Outlined="true" Class="about-agent-section pa-5 pa-md-8 mb-8 rounded-xl">
+            <div class="about-section-header mb-5">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2">
+                    <MudIcon Icon="@Icons.Material.Filled.Psychology" Color="Color.Primary" Size="Size.Large" />
+                    <MudText Typo="Typo.h4" Class="font-weight-bold">@L["ABOUT_AGENT_SECTION_TITLE"]</MudText>
+                </MudStack>
+                <MudText Typo="Typo.body1" Color="Color.Secondary">@L["ABOUT_AGENT_SECTION_SUBTITLE"]</MudText>
+            </div>
+
+            <MudGrid Spacing="3">
+                @foreach (var cap in AgentCapabilities)
+                {
+                    <MudItem xs="12" sm="6" md="4">
+                        <MudPaper Elevation="0" Outlined="true" Class="about-feature-card pa-5 rounded-xl h-100">
+                            <div class="about-icon-badge mb-4" style="@($"background: {cap.BgColor}; color: {cap.FgColor};")">
+                                <MudIcon Icon="@cap.Icon" Size="Size.Medium" />
+                            </div>
+                            <MudText Typo="Typo.h6" Class="font-weight-bold mb-2">@L[cap.TitleKey]</MudText>
+                            <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">
+                                @L[cap.DescKey]
+                            </MudText>
+                        </MudPaper>
+                    </MudItem>
+                }
+            </MudGrid>
+        </MudPaper>
+
+        @* Section 3: 4 Safety & Control Modes *@
+        <div class="mb-8">
+            <div class="about-section-header mb-5">
+                <MudText Typo="Typo.h4" Class="font-weight-bold mb-2">@L["ABOUT_MODES_TITLE"]</MudText>
+                <MudText Typo="Typo.body1" Color="Color.Secondary">@L["ABOUT_MODES_SUBTITLE"]</MudText>
+            </div>
+            <MudGrid Spacing="3">
+                <MudItem xs="12" sm="6" md="3">
+                    <MudPaper Outlined="true" Class="about-mode-card about-mode-card--info pa-5 rounded-xl h-100">
+                        <MudChip T="string" Color="Color.Info" Size="Size.Small" Variant="Variant.Filled" Class="mb-3">@L["AGENT_MODE_READONLY"]</MudChip>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["ABOUT_MODE_RO_DESC"]</MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="3">
+                    <MudPaper Outlined="true" Class="about-mode-card about-mode-card--warning pa-5 rounded-xl h-100">
+                        <MudChip T="string" Color="Color.Warning" Size="Size.Small" Variant="Variant.Filled" Class="mb-3">@L["AGENT_MODE_MANUAL"]</MudChip>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["ABOUT_MODE_MAN_DESC"]</MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="3">
+                    <MudPaper Outlined="true" Class="about-mode-card about-mode-card--primary pa-5 rounded-xl h-100">
+                        <MudChip T="string" Color="Color.Primary" Size="Size.Small" Variant="Variant.Filled" Class="mb-3">@L["AGENT_MODE_SEMIAUTO"]</MudChip>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["ABOUT_MODE_SEMI_DESC"]</MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="3">
+                    <MudPaper Outlined="true" Class="about-mode-card about-mode-card--success pa-5 rounded-xl h-100">
+                        <MudChip T="string" Color="Color.Success" Size="Size.Small" Variant="Variant.Filled" Class="mb-3">@L["AGENT_MODE_AUTO"]</MudChip>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["ABOUT_MODE_AUTO_DESC"]</MudText>
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
+        </div>
+
+        @* Section 4: Example Prompts *@
+        <MudPaper Outlined="true" Class="pa-5 pa-md-7 rounded-xl">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-4">
+                <MudIcon Icon="@Icons.Material.Filled.TipsAndUpdates" Color="Color.Warning" />
+                <MudText Typo="Typo.h5" Class="font-weight-bold">@L["ABOUT_TRY_TITLE"]</MudText>
+            </MudStack>
+            <MudGrid Spacing="2">
+                @foreach (var promptKey in ExamplePromptKeys)
+                {
+                    <MudItem xs="12" md="6">
+                        <MudPaper Elevation="0" Outlined="true" Class="about-prompt-item pa-4 rounded-lg d-flex align-center gap-3">
+                            <MudIcon Icon="@Icons.Material.Filled.FormatQuote" Color="Color.Primary" Size="Size.Small" />
+                            <MudText Typo="Typo.body2" Style="flex: 1;">@L[promptKey]</MudText>
+                        </MudPaper>
+                    </MudItem>
+                }
+            </MudGrid>
+        </MudPaper>
+
+    </MudContainer>
+</div>
+
+<style>
+    .about-hero {
+        position: relative;
+        overflow: hidden;
+        border: 1px solid var(--mud-palette-lines-default);
+        background:
+            radial-gradient(circle at top right, rgba(89, 74, 226, 0.16), transparent 55%),
+            radial-gradient(circle at bottom left, rgba(0, 188, 212, 0.12), transparent 50%),
+            var(--mud-palette-surface);
+    }
+
+    .about-hero-title {
+        font-weight: 800;
+        line-height: 1.3;
+    }
+
+    .about-hero-desc {
+        opacity: 0.88;
+        line-height: 1.85;
+        max-width: 720px;
+    }
+
+    .about-hero-visual {
+        position: relative;
+        width: 300px;
+        height: 240px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .about-bot-orb {
+        width: 108px;
+        height: 108px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, var(--mud-palette-primary), var(--mud-palette-secondary));
+        color: #fff;
+        box-shadow: 0 16px 40px rgba(89, 74, 226, 0.35);
+    }
+
+    .about-bot-icon {
+        font-size: 3.1rem !important;
+    }
+
+    .about-orbit-pill {
+        position: absolute;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        background: var(--mud-palette-surface);
+        border: 1px solid var(--mud-palette-lines-default);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+        white-space: nowrap;
+    }
+
+    .about-orbit-pill--1 { top: 10px; right: 4px; }
+    .about-orbit-pill--2 { top: 10px; left: 4px; }
+    .about-orbit-pill--3 { bottom: 10px; left: 50%; transform: translateX(-50%); }
+
+    .about-stat-card,
+    .about-feature-card,
+    .about-mode-card {
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        background: var(--mud-palette-surface);
+    }
+
+    .about-stat-card:hover,
+    .about-feature-card:hover,
+    .about-mode-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.08);
+    }
+
+    .about-icon-badge {
+        width: 48px;
+        height: 48px;
+        border-radius: 14px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .about-agent-section {
+        background:
+            radial-gradient(circle at top left, rgba(89, 74, 226, 0.07), transparent 60%),
+            var(--mud-palette-surface);
+    }
+
+    .about-mode-card--info { border-top: 3px solid var(--mud-palette-info); }
+    .about-mode-card--warning { border-top: 3px solid var(--mud-palette-warning); }
+    .about-mode-card--primary { border-top: 3px solid var(--mud-palette-primary); }
+    .about-mode-card--success { border-top: 3px solid var(--mud-palette-success); }
+
+    .about-prompt-item {
+        background: var(--mud-palette-background);
+    }
+</style>
+
+@code {
+    private sealed record FeatureCard(string Icon, string TitleKey, string DescKey, string BgColor, string FgColor);
+
+    private static readonly FeatureCard[] AppModules =
+    [
+        new(Icons.Material.Filled.TrendingUp, "ABOUT_MOD_SALES_TITLE", "ABOUT_MOD_SALES_DESC", "rgba(89, 74, 226, 0.12)", "#594ae2"),
+        new(Icons.Material.Filled.People, "ABOUT_MOD_CUST_TITLE", "ABOUT_MOD_CUST_DESC", "rgba(0, 188, 212, 0.12)", "#0097a7"),
+        new(Icons.Material.Filled.SupportAgent, "ABOUT_MOD_SUPPORT_TITLE", "ABOUT_MOD_SUPPORT_DESC", "rgba(255, 152, 0, 0.14)", "#ef6c00"),
+        new(Icons.Material.Filled.Inventory2, "ABOUT_MOD_CATALOG_TITLE", "ABOUT_MOD_CATALOG_DESC", "rgba(76, 175, 80, 0.12)", "#2e7d32"),
+        new(Icons.Material.Filled.Insights, "ABOUT_MOD_ANALYTICS_TITLE", "ABOUT_MOD_ANALYTICS_DESC", "rgba(156, 39, 176, 0.12)", "#8e24aa"),
+        new(Icons.Material.Filled.AdminPanelSettings, "ABOUT_MOD_SECURITY_TITLE", "ABOUT_MOD_SECURITY_DESC", "rgba(244, 67, 54, 0.12)", "#d32f2f"),
+    ];
+
+    private static readonly FeatureCard[] AgentCapabilities =
+    [
+        new(Icons.Material.Filled.TouchApp, "ABOUT_CAP_UI_TITLE", "ABOUT_CAP_UI_DESC", "rgba(89, 74, 226, 0.12)", "#594ae2"),
+        new(Icons.Material.Filled.Storage, "ABOUT_CAP_DATA_TITLE", "ABOUT_CAP_DATA_DESC", "rgba(33, 150, 243, 0.12)", "#1976d2"),
+        new(Icons.Material.Filled.BarChart, "ABOUT_CAP_CHART_TITLE", "ABOUT_CAP_CHART_DESC", "rgba(76, 175, 80, 0.12)", "#2e7d32"),
+        new(Icons.Material.Filled.AttachFile, "ABOUT_CAP_FILE_TITLE", "ABOUT_CAP_FILE_DESC", "rgba(255, 152, 0, 0.14)", "#ef6c00"),
+        new(Icons.Material.Filled.MenuBook, "ABOUT_CAP_KNOWLEDGE_TITLE", "ABOUT_CAP_KNOWLEDGE_DESC", "rgba(156, 39, 176, 0.12)", "#8e24aa"),
+        new(Icons.Material.Filled.Mic, "ABOUT_CAP_VOICE_TITLE", "ABOUT_CAP_VOICE_DESC", "rgba(0, 188, 212, 0.12)", "#0097a7"),
+    ];
+
+    private static readonly string[] ExamplePromptKeys =
+    [
+        "ABOUT_TRY_1",
+        "ABOUT_TRY_2",
+        "ABOUT_TRY_3",
+        "ABOUT_TRY_4",
+    ];
+
+    private void OpenAgentDrawer()
+    {
+        Agent.IsDrawerOpen = true;
+    }
+}

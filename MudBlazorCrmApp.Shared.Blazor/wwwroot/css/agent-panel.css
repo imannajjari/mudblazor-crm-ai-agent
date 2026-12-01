@@ -241,6 +241,7 @@ body.mud-application-dark-mode [data-agent-panel] {
 body.agent-dock-left { --agent-dock-w: 380px; }
 
 body.agent-dock-left .mud-main-content { padding-left: var(--agent-dock-w, 380px); }
+html[dir="ltr"] body.agent-dock-left .mud-main-content { padding-left: 0; padding-right: var(--agent-dock-w, 380px); }
 /* MudBlazor offsets the fixed appbar BY padding-top on .mud-main-content, so the strip rule
    must ADD the appbar height, not replace it (review 2026-11-29: content hid under the band). */
 body.agent-dock-top .mud-main-content { padding-top: calc(var(--agent-appbar-h, 64px) + var(--agent-dock-h, 0px)); }
@@ -278,6 +279,12 @@ body.agent-dock-left .agent-panel__body.agent-docked {
     box-shadow: inset -1px 0 0 var(--agent-border), 4px 0 16px rgba(0, 0, 0, 0.08) !important;
 }
 
+html[dir="ltr"] body.agent-dock-left .agent-panel__body.agent-docked {
+    left: auto;
+    right: 0;
+    box-shadow: inset 1px 0 0 var(--agent-border), -4px 0 16px rgba(0, 0, 0, 0.08) !important;
+}
+
 body.agent-dock-top .agent-panel__body.agent-docked {
     top: var(--agent-appbar-h, 64px);
     left: 0;
@@ -313,6 +320,10 @@ body.agent-dock-left .agent-panel__edge {
     z-index: 6;
     cursor: col-resize;
     touch-action: none;
+}
+html[dir="ltr"] body.agent-dock-left .agent-panel__edge {
+    right: auto;
+    left: -3px;
 }
 .agent-panel__edge:hover,
 .agent-panel__edge:active { background: var(--agent-border); opacity: 0.6; }

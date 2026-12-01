@@ -1,4 +1,4 @@
-﻿@inject AppService AppService
+@inject AppService AppService
 @inject ISnackbar Snackbar
 @inject HttpClient HttpClient
 @inject AppText L
@@ -15,12 +15,12 @@
             <MudNumericField @bind-Value="record.Probability" For="@(() => record.Probability)" Label="@L["FLD_PROBABILITY"]" Min="0" Max="100" />
             <MudTextField Format="s" InputType="InputType.DateTimeLocal" @bind-Value="record.EstimatedCloseDate" For="@(() => record.EstimatedCloseDate)" Label="@L["FLD_EST_CLOSE_DATE"]" />
             <MudSelect @bind-Value="record.Stage" Label="@L["FLD_STAGE"]" AnchorOrigin="Origin.BottomCenter">
-                <MudSelectItem Value="@("Prospecting")">Prospecting</MudSelectItem>
-                <MudSelectItem Value="@("Qualification")">Qualification</MudSelectItem>
-                <MudSelectItem Value="@("Proposal")">Proposal</MudSelectItem>
-                <MudSelectItem Value="@("Negotiation")">Negotiation</MudSelectItem>
-                <MudSelectItem Value="@("Closed Won")">Closed Won</MudSelectItem>
-                <MudSelectItem Value="@("Closed Lost")">Closed Lost</MudSelectItem>
+                <MudSelectItem Value="@("Prospecting")">@L["OPT_PROSPECTING"]</MudSelectItem>
+                <MudSelectItem Value="@("Qualification")">@L["OPT_QUALIFICATION"]</MudSelectItem>
+                <MudSelectItem Value="@("Proposal")">@L["OPT_PROPOSAL"]</MudSelectItem>
+                <MudSelectItem Value="@("Negotiation")">@L["OPT_NEGOTIATION"]</MudSelectItem>
+                <MudSelectItem Value="@("Closed Won")">@L["OPT_CLOSED_WON"]</MudSelectItem>
+                <MudSelectItem Value="@("Closed Lost")">@L["OPT_CLOSED_LOST"]</MudSelectItem>
             </MudSelect>
             <MudSelect T="long?" @bind-Value="record.CustomerId" Label="@L["ENT_CUSTOMER"]" AnchorOrigin="Origin.BottomCenter" Clearable="true">
                 @if (customers != null)
@@ -125,7 +125,7 @@
     {
         if (file.ContentType != "image/png" && file.ContentType != "image/jpeg")
         {
-            Snackbar.Add("Only PNG or JPEG images can be uploaded.", Severity.Error);
+            Snackbar.Add(L["ATT_ONLY_PNG_JPEG"], Severity.Error);
             return null;
         }
 

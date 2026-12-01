@@ -35,6 +35,15 @@ public static class SeedData
         // Seed only if no users exist (fresh database)
         if (userManager.Users.Any())
         {
+            if (isDevelopment)
+            {
+                await EnsureImanUserAsync(userManager);
+                if (!ctx.Customer.Any() && !ctx.Lead.Any() && !ctx.Sale.Any())
+                {
+                    var devImageService = services.GetRequiredService<ImageService>();
+                    await SeedSampleRecordsAsync(ctx, devImageService);
+                }
+            }
             return;
         }
 
@@ -152,10 +161,22 @@ public static class SeedData
         if (!normalCreate.Succeeded)
             SeedLog.Warning("Seed normal user not created: {Errors}", string.Join("; ", normalCreate.Errors.Select(e => e.Description)));
 
+        await EnsureImanUserAsync(userManager, photo);
+    }
+
+    private static async Task EnsureImanUserAsync(UserManager<ApplicationUser> userManager, string? photo = null)
+    {
+        var existing = await userManager.FindByEmailAsync("iman@example.com");
+        if (existing != null)
+        {
+            return;
+        }
+
+        photo ??= string.Empty;
         var imanUser = new ApplicationUser
         {
             Email = "iman@example.com",
-            UserName = "iman",
+            UserName = "iman@example.com",
             FirstName = "Iman",
             LastName = "User",
             Title = "Administrator",
@@ -163,10 +184,7 @@ public static class SeedData
             Photo = photo,
         };
 
-        // "iman" failed Identity's default password policy, CreateAsync returned Failed, and
-        // AddToRoleAsync then threw SQLite FOREIGN KEY constraint failed on a null user id
-        // (crashed startup on a fresh DB, seen 2026-11-30). Use a policy-valid password and
-        // only grant the role when the user was actually created.
+        // Use a policy-valid password and only grant the role when the user was actually created.
         var imanCreate = await userManager.CreateAsync(imanUser, "Iman@123!");
         if (imanCreate.Succeeded)
             await userManager.AddToRoleAsync(imanUser, "Administrator");
@@ -220,7 +238,7 @@ public static class SeedData
         Action<T, string>? imageSetter = null,
         JsonSerializerOptions? options = null) where T : class
     {
-        if (!File.Exists(fileName))
+        if (!File.Exists(fileName) || ctx.Set<T>().Any())
         {
             return;
         }

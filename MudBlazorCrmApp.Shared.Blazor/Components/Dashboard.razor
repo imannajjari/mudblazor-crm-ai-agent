@@ -2,12 +2,13 @@
 @inject IJSRuntime JSRuntime
 @inject IDialogService DialogService
 @inject ThemeService ThemeService
+@inject AppText L
 @implements IAsyncDisposable
 
 <div class="dashboard-wrapper">
     <div class="controls">
-        <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Add" Color="MudBlazor.Color.Primary" OnClick="HandleAddCard">Add Card</MudButton>
-        <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.DeleteForever" Color="MudBlazor.Color.Primary" OnClick="HandleResetLayout">Reset Layout</MudButton>
+        <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Add" Color="MudBlazor.Color.Primary" OnClick="HandleAddCard">@L["DASH_ADD_CARD"]</MudButton>
+        <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.DeleteForever" Color="MudBlazor.Color.Primary" OnClick="HandleResetLayout">@L["DASH_RESET_LAYOUT"]</MudButton>
     </div>
 
     <div class="dashboard-container">
@@ -115,7 +116,7 @@
         var newCard = new DashboardCard 
         { 
             Id = $"new-card-{++_cardCounter}",
-            Title = "New Card", 
+            Title = L["DASH_NEW_CARD"], 
             CardType = "default", 
             X = nextX, 
             Y = nextY, 
@@ -163,7 +164,7 @@
             { x => x.CardTitle, cardToDelete.Title }
         };
 
-        var dialogRef = await DialogService.ShowAsync<ConfirmDeleteDialog>("Confirm Deletion", parameters);
+        var dialogRef = await DialogService.ShowAsync<ConfirmDeleteDialog>(L["DASH_CONFIRM_DELETE_TITLE"], parameters);
         var result = await dialogRef.Result;
 
         if (result is { Canceled: false })

@@ -245,49 +245,49 @@ else
             case "leads":
                 <div class="kpi-card-body">
                     <div class="kpi-number">@(_kpis?.NewLeads.ToString("N0") ?? "0")</div>
-                    <div class="kpi-label">Last 30 Days</div>
+                    <div class="kpi-label">@L["DASH_LAST_30_DAYS"]</div>
                 </div>
                 break;
             case "revenue":
                 <div class="kpi-card-body">
                     <div class="kpi-number">@FormatCurrency(_kpis?.TotalRevenue ?? 0)</div>
-                    <div class="kpi-label">Last 30 Days</div>
+                    <div class="kpi-label">@L["DASH_LAST_30_DAYS"]</div>
                 </div>
                 break;
             case "conversion":
                 <div class="kpi-card-body">
                     <div class="kpi-number">@((_kpis?.ConversionRate ?? 0).ToString("N1"))%</div>
-                    <div class="kpi-label">Lead to Customer</div>
+                    <div class="kpi-label">@L["DASH_LEAD_TO_CUSTOMER"]</div>
                 </div>
                 break;
             case "pipeline-value":
                 <div class="kpi-card-body">
                     <div class="kpi-number">@FormatCurrency(_kpis?.PipelineValue ?? 0)</div>
-                    <div class="kpi-label">Open Pipeline</div>
+                    <div class="kpi-label">@L["DASH_OPEN_PIPELINE"]</div>
                 </div>
                 break;
             case "deals-closed":
                 <div class="kpi-card-body">
                     <div class="kpi-number">@(_kpis?.DealsClosed.ToString("N0") ?? "0")</div>
-                    <div class="kpi-label">Closed Won</div>
+                    <div class="kpi-label">@L["DASH_CLOSED_WON"]</div>
                 </div>
                 break;
             case "avg-deal-size":
                 <div class="kpi-card-body">
                     <div class="kpi-number">@FormatCurrency(_kpis?.AvgDealSize ?? 0)</div>
-                    <div class="kpi-label">Average Deal</div>
+                    <div class="kpi-label">@L["DASH_AVG_DEAL"]</div>
                 </div>
                 break;
             case "customers":
                 <div class="kpi-card-body">
                     <div class="kpi-number">@(_kpis?.TotalCustomers.ToString("N0") ?? "0")</div>
-                    <div class="kpi-label">Total Customers</div>
+                    <div class="kpi-label">@L["DASH_TOTAL_CUSTOMERS"]</div>
                 </div>
                 break;
             case "support-cases":
                 <div class="kpi-card-body">
                     <div class="kpi-number">@(_kpis?.OpenSupportCases.ToString("N0") ?? "0")</div>
-                    <div class="kpi-label">Open Cases</div>
+                    <div class="kpi-label">@L["DASH_OPEN_CASES"]</div>
                 </div>
                 break;
             case "activity":
@@ -311,7 +311,7 @@ else
                 }
                 else
                 {
-                    <div class="default-card-content"><p>No recent activities. Log calls, emails, and meetings to see them here.</p></div>
+                    <div class="default-card-content"><p>@L["DASH_NO_ACTIVITIES"]</p></div>
                 }
                 break;
             case "opportunities":
@@ -342,27 +342,27 @@ else
                 }
                 else
                 {
-                    <div class="default-card-content"><p>No opportunities yet. Create opportunities to track your pipeline.</p></div>
+                    <div class="default-card-content"><p>@L["DASH_NO_OPPORTUNITIES"]</p></div>
                 }
                 break;
             case "notes":
                 <div class="notes-card">
                     <div class="notes-header">
-                        <span>Quick Notes</span>
+                        <span>@L["DASH_QUICK_NOTES"]</span>
                     </div>
                     <div class="notes-content">
-                        <p>Use the Dashboard to monitor your CRM health.</p>
-                        <p>• Track leads, revenue, and pipeline in real-time</p>
-                        <p>• Log activities for every customer interaction</p>
-                        <p>• Drag cards to customize your layout</p>
+                        <p>@L["DASH_NOTES_HEALTH"]</p>
+                        <p>@L["DASH_NOTES_TRACK"]</p>
+                        <p>@L["DASH_NOTES_LOG"]</p>
+                        <p>@L["DASH_NOTES_DRAG"]</p>
                     </div>
                 </div>
                 break;
             default:
                 <div class="default-card">
                     <div class="default-card-content">
-                        <h4>Dashboard Card</h4>
-                        <p>Customize this card or drag to rearrange your dashboard.</p>
+                        <h4>@L["DASH_CARD_DEFAULT_TITLE"]</h4>
+                        <p>@L["DASH_CARD_DEFAULT_DESC"]</p>
                     </div>
                 </div>
                 break;

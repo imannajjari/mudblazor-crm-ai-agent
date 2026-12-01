@@ -59,6 +59,7 @@ import './12-AgentState.js';
         clearPanelState:        A.clearPanelState,
         mergePanelState:        A.mergePanelState,
         growComposerBox:        A.growComposerBox,
+        setDocumentDirection:   A.setDocumentDirection,
         isPhone:               A.isPhone,
         applyDockMode:         A.applyDockMode,
         bindDockEdge:          A.bindDockEdge,
