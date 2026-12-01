@@ -12,6 +12,8 @@
         if (!input || !document.contains(input)) {
             return JSON.stringify({ ok: false, error: 'File input id not found in current snapshot: ' + id });
         }
+        if (input.disabled) return JSON.stringify({ ok: false, error: 'The file input is disabled: ' + id });
+        if (A.isExcluded(input)) return JSON.stringify({ ok: false, error: 'The agent panel\'s own file input cannot be used: ' + id });
         let bin;
         try { bin = atob(base64 || ''); }
         catch { return JSON.stringify({ ok: false, error: 'Invalid base64 file content.' }); }

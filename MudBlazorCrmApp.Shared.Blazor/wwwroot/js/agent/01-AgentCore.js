@@ -1,6 +1,7 @@
 // AgentCore.js — shared state and utility functions used by every other module.
 // Deliberate side effect: window.fetch is wrapped once to count in-flight requests, which is how
-// waitForSettle knows the page has calmed down after a click.
+// waitForSettle knows the page has calmed down after a click (no request in flight, no spinner, no DOM change for a quiet window).
+// A MutationObserver is also installed once for that quiet-window check.
 
 (function () {
     "use strict";
@@ -12,6 +13,7 @@
         lastSavedFilters: [],
         activeRecognition: null,
         voiceGeneration: 0,
+        lastMutationAt: Date.now(),
     };
 
     // Hook fetch once to track in-flight HTTP requests for save settle
@@ -102,6 +104,20 @@
         }
     }
 
+    // A page is settled when nothing is in flight and the DOM has had no child or text change for a short quiet window.
+    // Mutations inside the agent panel and attribute-only changes (animations, focus rings) do not count.
+    if (!window.__crmAgentMutationHooked && typeof MutationObserver === 'function') {
+        window.__crmAgentMutationHooked = true;
+        new MutationObserver(records => {
+            for (const r of records) {
+                const el = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+                if (el && !isExcluded(el)) { state.lastMutationAt = Date.now(); return; }
+            }
+        }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+    }
+
+    const QUIET_MS = 200;
+
     function waitForSettle(maxMs) {
         const limit = maxMs || 1500;
         return new Promise(resolve => {
@@ -110,7 +126,7 @@
                 const busy = state.activeRequests > 0
                     || Array.from(document.querySelectorAll('.mud-progress-linear, .mud-progress-circular'))
                         .some(el => !isExcluded(el) && isVisible(el));
-                if (!busy && Date.now() - start >= 250) {
+                if (!busy && Date.now() - start >= 250 && Date.now() - state.lastMutationAt >= QUIET_MS) {
                     resolve();
                     return;
                 }

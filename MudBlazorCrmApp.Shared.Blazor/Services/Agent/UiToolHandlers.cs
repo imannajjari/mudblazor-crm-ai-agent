@@ -152,6 +152,16 @@ public sealed class SetFieldHandler : IUiToolHandler
             return new(JsonSerializer.Serialize(new { ok = false, blocked = true, reason = $"Synthetic email domain '{val}' is not allowed. Ask the user for the real value or leave the field blank." }), false, null, ctx.CurrentSnapshotJson);
         }
 
+        if (ctx.Safety.HasAttachmentsInTask && AgentSafetyState.IsFormulaLikeValue(val) && !ctx.Safety.IsUserQuote(val))
+        {
+            // A value that a spreadsheet would run as a formula, taken from a file, is asked about in every mode (fails closed).
+            var (route, inDialog) = ctx.Host.ReadUrlAndDialog(ctx.CurrentSnapshotJson);
+            var (allowed, blockReason) = await ctx.Host.AuthorizeAsync(
+                ctx.Mode, route, inDialog, "Type a formula-like value from a file", "ask", val, ctx.CurrentSnapshotJson, ctx.AskPermissionAsync, ct);
+            if (!allowed)
+                return new(JsonSerializer.Serialize(new { ok = false, blocked = true, reason = blockReason }), false, null, ctx.CurrentSnapshotJson);
+        }
+
         var isSensitive = AgentSafetyState.IsSensitiveField(ctx.CurrentSnapshotJson, id);
         var res = await ctx.Host.InvokeDriverStringAsync("setField", ct, id, val);
         var parsedRes = ctx.Host.TryParseNode(res);
