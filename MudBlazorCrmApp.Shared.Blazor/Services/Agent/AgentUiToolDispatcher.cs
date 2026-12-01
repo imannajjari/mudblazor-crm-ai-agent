@@ -113,11 +113,13 @@ public sealed class AgentUiToolDispatcher(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "UI tool '{ToolName}' failed.", name);
-            return (JsonSerializer.Serialize(new { ok = false, error = ex.Message }), false, null, currentSnapshotJson);
+            return (JsonSerializer.Serialize(new { ok = false, error = ToolFailedMessage }), false, null, currentSnapshotJson);
         }
     }
 
     public async Task ClearPanelStateAsync(CancellationToken ct = default)
+    internal const string ToolFailedMessage = "The tool failed unexpectedly. Take a fresh screen snapshot, then try a different step or ask the user.";
+
     {
         try { await jsRuntime.InvokeVoidAsync("crmAgentDriver.clearPanelState", ct, "crm_agent_panel_state"); }
         catch (Exception ex) { logger.LogDebug(ex, "clearPanelState failed."); }

@@ -99,7 +99,7 @@ public sealed partial class AgentHelpService : IAgentHelpCatalog
         }
         catch (IOException ex)
         {
-            return (result, false, ex.Message);
+            return (result, false, $"Help docs could not be read ({ex.GetType().Name}).");
         }
     }
 
