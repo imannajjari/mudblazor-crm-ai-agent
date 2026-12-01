@@ -4,12 +4,15 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "test:unit": "node --test src/domain.test.ts src/riskClassifier.test.ts",
+    "test:unit": "node --test src/domain.test.ts src/riskClassifier.test.ts src/layers.test.ts src/driverDom.test.ts",
     "test:e2e": "playwright test",
-    "test:neg": "playwright test tests/negative-control.spec.ts"
+    "test:neg": "playwright test tests/negative-control.spec.ts",
+    "report:40q": "node scripts/report-40q.mjs",
+    "test:40q": "playwright test tests/eval-40q-real.spec.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.51.0",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "jsdom": "^31.0.1"
   }
 }

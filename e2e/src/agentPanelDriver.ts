@@ -58,6 +58,14 @@ export class AgentPanelDriver {
     }
     await this.page.getByTestId('agent-new-chat').click();
     const mode = this.page.getByTestId('agent-mode');
+    // A new chat starts in the default mode (SemiAuto); these suites need Manual. The native select is
+    // hidden (the visible picker drops scripted events), so it is set through its change event.
+    if ((await mode.inputValue()) !== 'Manual') {
+      await mode.evaluate((el: HTMLSelectElement) => {
+        el.value = 'Manual';
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    }
     await expect(mode).toHaveValue('Manual');
     await this.page.getByTestId('agent-input').focus();
   }
