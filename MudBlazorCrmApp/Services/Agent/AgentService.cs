@@ -171,7 +171,7 @@ public sealed class AgentService(
         List<string> timings,
         CancellationToken cancellationToken)
     {
-        var isFinalCall = AgentServerGuard.ShouldForceFinalCall(working, request, options, totalUsage);
+        var isFinalCall = AgentServerGuard.ShouldForceFinalCall(working, request, options, totalUsage, isHowTo);
         if (isFinalCall)
         {
             working.Add(new JsonObject
@@ -213,15 +213,24 @@ public sealed class AgentService(
             return BuildSuccess(llmResult.AssistantJson, prior, [], timings, totalUsage, options);
         }
 
-        var hasServerTool = toolCalls.Any(tc => _serverToolMap.ContainsKey(TryGetString(tc?["function"]?["name"]) ?? ""));
-        var hasUiTool = toolCalls.Any(tc => !_serverToolMap.ContainsKey(TryGetString(tc?["function"]?["name"]) ?? ""));
+        // A how-to question is answered from help: the model is only offered the how-to tools, but it can still name
+        // another one (the system prompt lists them all). Those calls are refused here and never reach the screen.
+        var refused = isHowTo ? RefuseToolsOutsideHowTo(toolCalls) : [];
+        var runnable = new JsonArray();
+        foreach (var tc in toolCalls)
+            if (!isHowTo || AgentToolSchemas.IsHowToTool(TryGetString(tc?["function"]?["name"]) ?? ""))
+                runnable.Add(tc?.DeepClone());
+
+        var hasServerTool = runnable.Any(tc => _serverToolMap.ContainsKey(TryGetString(tc?["function"]?["name"]) ?? ""));
+        var hasUiTool = runnable.Any(tc => !_serverToolMap.ContainsKey(TryGetString(tc?["function"]?["name"]) ?? ""));
         if (!hasServerTool)
         {
             AccumulateCounter(totalUsage, usageCounter);
-            return BuildSuccess(llmResult.AssistantJson, prior, [], timings, totalUsage, options);
+            return BuildSuccess(llmResult.AssistantJson, prior, refused, timings, totalUsage, options);
         }
 
-        var serverResults = await RunServerToolBatchAsync(toolCalls, guard, toolContext, timings, cancellationToken);
+        var serverResults = await RunServerToolBatchAsync(runnable, guard, toolContext, timings, cancellationToken);
+        serverResults.AddRange(refused);
         if (hasUiTool || hop == MaxServerHops)
         {
             AccumulateCounter(totalUsage, usageCounter);
@@ -236,6 +245,28 @@ public sealed class AgentService(
             prior.Add(resJson);
         }
         return null;
+    }
+
+    private static List<string> RefuseToolsOutsideHowTo(JsonArray toolCalls)
+    {
+        var refused = new List<string>();
+        foreach (var tc in toolCalls)
+        {
+            var name = TryGetString(tc?["function"]?["name"]) ?? "";
+            if (AgentToolSchemas.IsHowToTool(name)) continue;
+            refused.Add(new JsonObject
+            {
+                ["role"] = "tool",
+                ["tool_call_id"] = TryGetString(tc?["id"]) ?? Guid.NewGuid().ToString("N"),
+                ["content"] = JsonSerializer.Serialize(new
+                {
+                    ok = false,
+                    blocked = true,
+                    reason = $"'{name}' is not available for a how-to question. Answer from the help text you already have with one finish call; do not open screens or click anything."
+                })
+            }.ToJsonString());
+        }
+        return refused;
     }
 
     private bool TryParseAssistantObject(string json, out JsonObject? obj, out string? error)

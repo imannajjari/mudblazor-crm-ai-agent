@@ -127,13 +127,22 @@ public sealed class AgentServerGuard
         return string.Empty;
     }
 
+    /// <summary>
+    /// A how-to question is answered from help text: the two help side calls and one or two tool rounds are
+    /// enough, so the model is asked for its final answer after this many calls instead of the task-wide cap.
+    /// </summary>
+    public const int HowToModelCallBudget = 4;
+
     public static bool ShouldForceFinalCall(
         IReadOnlyList<JsonObject> messages,
         AgentStepRequestModel request,
         AgentOptions options,
-        AgentUsageModel totalUsage)
+        AgentUsageModel totalUsage,
+        bool isHowTo = false)
     {
         if (request.ModelCallsSoFar + totalUsage.Calls >= options.MaxTaskModelCalls)
+            return true;
+        if (isHowTo && request.ModelCallsSoFar + totalUsage.Calls >= HowToModelCallBudget)
             return true;
         if (request.CostSoFarUsd + (totalUsage.Cost ?? 0m) >= options.MaxTaskCostUsd)
             return true;

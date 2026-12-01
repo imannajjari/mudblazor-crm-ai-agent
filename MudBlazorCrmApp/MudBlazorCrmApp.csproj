@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -36,6 +36,12 @@
   <ItemGroup>
     <ProjectReference Include="..\MudBlazorCrmApp.Shared\MudBlazorCrmApp.Shared.csproj" />
     <ProjectReference Include="..\MudBlazorCrmApp.Blazor\MudBlazorCrmApp.Blazor.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Program.cs moves the working directory to the output folder, so the help guide must be copied there
+         (and published); without it the agent's help search finds nothing and every how-to answer is a guess. -->
+    <None Update="HelpDocs\**\*.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
