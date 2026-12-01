@@ -1,102 +1,290 @@
 @page "/"
 @inject NavigationManager NavigationManager
 @inject AppText L
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+
+<PageTitle>@L["APP_TITLE"]</PageTitle>
 
 <AuthorizeView>
     <Authorized>
         @* Redirect to CRM Dashboard when authorized *@
     </Authorized>
     <NotAuthorized>
-        <div class="mb-3">
-            <MudText Typo="Typo.h3">@L["HOME_WELCOME"]</MudText>
+        <div class="home-landing">
+            <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-4">
+
+                @* Hero Section *@
+                <MudPaper Elevation="0" Class="home-hero pa-6 pa-md-10 mb-6 rounded-xl">
+                    <MudGrid Spacing="4" Class="align-center">
+                        <MudItem xs="12" md="8">
+                            <MudChip T="string"
+                                     Color="Color.Primary"
+                                     Variant="Variant.Filled"
+                                     Size="Size.Small"
+                                     Icon="@Icons.Material.Filled.AutoAwesome"
+                                     Class="mb-3">
+                                @L["HOME_BADGE"]
+                            </MudChip>
+                            <MudText Typo="Typo.h3" Class="font-weight-bold mb-3" Style="line-height: 1.3;">
+                                @L["HOME_HERO_TITLE"]
+                            </MudText>
+                            <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mb-6" Style="line-height: 1.85; max-width: 720px;">
+                                @L["HOME_HERO_DESC"]
+                            </MudText>
+                            <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
+                                <MudButton Href="/login"
+                                           Variant="Variant.Filled"
+                                           Color="Color.Primary"
+                                           Size="Size.Large"
+                                           StartIcon="@Icons.Material.Filled.Login"
+                                           Class="px-6">
+                                    @L["UI_SIGN_IN"]
+                                </MudButton>
+                                <MudButton Href="/register"
+                                           Variant="Variant.Outlined"
+                                           Color="Color.Primary"
+                                           Size="Size.Large"
+                                           StartIcon="@Icons.Material.Filled.PersonAdd"
+                                           Class="px-6">
+                                    @L["NAV_REGISTER"]
+                                </MudButton>
+                                <MudButton Href="/about"
+                                           Variant="Variant.Text"
+                                           Color="Color.Primary"
+                                           Size="Size.Large"
+                                           StartIcon="@Icons.Material.Filled.Info"
+                                           Class="px-4">
+                                    @L["HOME_LEARN_MORE"]
+                                </MudButton>
+                            </MudStack>
+                        </MudItem>
+                        <MudItem xs="12" md="4" Class="d-flex justify-center">
+                            <div class="home-hero-orb">
+                                <MudIcon Icon="@Icons.Material.Filled.SmartToy" Style="font-size: 3.4rem; color: #fff;" />
+                            </div>
+                        </MudItem>
+                    </MudGrid>
+                </MudPaper>
+
+                @* Demo Accounts Section *@
+                <MudPaper Outlined="true" Class="pa-5 pa-md-7 mb-6 rounded-xl">
+                    <div class="mb-5">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-1">
+                            <MudIcon Icon="@Icons.Material.Filled.VpnKey" Color="Color.Primary" />
+                            <MudText Typo="Typo.h5" Class="font-weight-bold">@L["HOME_DEMO_TITLE"]</MudText>
+                        </MudStack>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">@L["HOME_DEMO_SUBTITLE"]</MudText>
+                    </div>
+
+                    <MudGrid Spacing="3">
+                        <MudItem xs="12" md="6">
+                            <MudPaper Outlined="true" Class="home-demo-card home-demo-card--admin pa-5 rounded-xl h-100 d-flex flex-column justify-space-between">
+                                <div>
+                                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-2">
+                                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                            <MudIcon Icon="@Icons.Material.Filled.AdminPanelSettings" Color="Color.Primary" />
+                                            <MudText Typo="Typo.h6" Class="font-weight-bold">@L["HOME_DEMO_ADMIN_TITLE"]</MudText>
+                                        </MudStack>
+                                        <MudChip T="string" Color="Color.Primary" Size="Size.Small" Variant="Variant.Outlined">Admin</MudChip>
+                                    </MudStack>
+                                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">@L["HOME_DEMO_ADMIN_DESC"]</MudText>
+                                    <MudPaper Elevation="0" Class="home-cred-box pa-3 rounded-lg mb-4">
+                                        <div class="d-flex justify-space-between align-center mb-1">
+                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["HOME_DEMO_EMAIL_LABEL"]</MudText>
+                                            <code dir="ltr" class="home-cred-code">adminuser@example.com</code>
+                                        </div>
+                                        <div class="d-flex justify-space-between align-center">
+                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["HOME_DEMO_PASS_LABEL"]</MudText>
+                                            <code dir="ltr" class="home-cred-code">testUser123!</code>
+                                        </div>
+                                    </MudPaper>
+                                </div>
+                                <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
+                                    <MudButton Variant="Variant.Filled"
+                                               Color="Color.Primary"
+                                               Size="Size.Small"
+                                               StartIcon="@Icons.Material.Filled.Login"
+                                               Href="/login">
+                                        @L["UI_SIGN_IN"]
+                                    </MudButton>
+                                    <MudButton Variant="Variant.Outlined"
+                                               Color="Color.Default"
+                                               Size="Size.Small"
+                                               StartIcon="@Icons.Material.Filled.ContentCopy"
+                                               OnClick="@(() => CopyCredentials("adminuser@example.com", "testUser123!"))">
+                                        @L["HOME_DEMO_COPY"]
+                                    </MudButton>
+                                </MudStack>
+                            </MudPaper>
+                        </MudItem>
+
+                        <MudItem xs="12" md="6">
+                            <MudPaper Outlined="true" Class="home-demo-card home-demo-card--user pa-5 rounded-xl h-100 d-flex flex-column justify-space-between">
+                                <div>
+                                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-2">
+                                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                            <MudIcon Icon="@Icons.Material.Filled.Person" Color="Color.Info" />
+                                            <MudText Typo="Typo.h6" Class="font-weight-bold">@L["HOME_DEMO_USER_TITLE"]</MudText>
+                                        </MudStack>
+                                        <MudChip T="string" Color="Color.Info" Size="Size.Small" Variant="Variant.Outlined">User</MudChip>
+                                    </MudStack>
+                                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">@L["HOME_DEMO_USER_DESC"]</MudText>
+                                    <MudPaper Elevation="0" Class="home-cred-box pa-3 rounded-lg mb-4">
+                                        <div class="d-flex justify-space-between align-center mb-1">
+                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["HOME_DEMO_EMAIL_LABEL"]</MudText>
+                                            <code dir="ltr" class="home-cred-code">normaluser@example.com</code>
+                                        </div>
+                                        <div class="d-flex justify-space-between align-center">
+                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["HOME_DEMO_PASS_LABEL"]</MudText>
+                                            <code dir="ltr" class="home-cred-code">testUser123!</code>
+                                        </div>
+                                    </MudPaper>
+                                </div>
+                                <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
+                                    <MudButton Variant="Variant.Filled"
+                                               Color="Color.Info"
+                                               Size="Size.Small"
+                                               StartIcon="@Icons.Material.Filled.Login"
+                                               Href="/login">
+                                        @L["UI_SIGN_IN"]
+                                    </MudButton>
+                                    <MudButton Variant="Variant.Outlined"
+                                               Color="Color.Default"
+                                               Size="Size.Small"
+                                               StartIcon="@Icons.Material.Filled.ContentCopy"
+                                               OnClick="@(() => CopyCredentials("normaluser@example.com", "testUser123!"))">
+                                        @L["HOME_DEMO_COPY"]
+                                    </MudButton>
+                                </MudStack>
+                            </MudPaper>
+                        </MudItem>
+                    </MudGrid>
+                </MudPaper>
+
+                @* How to Test in 3 Steps *@
+                <div class="mb-6">
+                    <MudText Typo="Typo.h5" Class="font-weight-bold mb-4">@L["HOME_HOW_TITLE"]</MudText>
+                    <MudGrid Spacing="3">
+                        <MudItem xs="12" md="4">
+                            <MudPaper Outlined="true" Class="pa-5 rounded-xl h-100">
+                                <MudIcon Icon="@Icons.Material.Filled.Login" Color="Color.Primary" Size="Size.Large" Class="mb-3" />
+                                <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-2">@L["HOME_HOW_1_TITLE"]</MudText>
+                                <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["HOME_HOW_1_DESC"]</MudText>
+                            </MudPaper>
+                        </MudItem>
+                        <MudItem xs="12" md="4">
+                            <MudPaper Outlined="true" Class="pa-5 rounded-xl h-100">
+                                <MudIcon Icon="@Icons.Material.Filled.Explore" Color="Color.Info" Size="Size.Large" Class="mb-3" />
+                                <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-2">@L["HOME_HOW_2_TITLE"]</MudText>
+                                <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["HOME_HOW_2_DESC"]</MudText>
+                            </MudPaper>
+                        </MudItem>
+                        <MudItem xs="12" md="4">
+                            <MudPaper Outlined="true" Class="pa-5 rounded-xl h-100">
+                                <MudIcon Icon="@Icons.Material.Filled.SmartToy" Color="Color.Success" Size="Size.Large" Class="mb-3" />
+                                <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-2">@L["HOME_HOW_3_TITLE"]</MudText>
+                                <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["HOME_HOW_3_DESC"]</MudText>
+                            </MudPaper>
+                        </MudItem>
+                    </MudGrid>
+                </div>
+
+                @* Key Features *@
+                <div class="mb-6">
+                    <MudText Typo="Typo.h5" Class="font-weight-bold mb-4">@L["HOME_KEY_FEATURES"]</MudText>
+                    <MudGrid Spacing="3">
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudPaper Outlined="true" Class="pa-5 rounded-xl h-100">
+                                <MudIcon Icon="@Icons.Material.Filled.People" Size="Size.Large" Color="Color.Primary" Class="mb-3" />
+                                <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-2">@L["HOME_FEAT_CUSTOMERS_TITLE"]</MudText>
+                                <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["HOME_FEAT_CUSTOMERS_DESC"]</MudText>
+                            </MudPaper>
+                        </MudItem>
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudPaper Outlined="true" Class="pa-5 rounded-xl h-100">
+                                <MudIcon Icon="@Icons.Material.Filled.TrendingUp" Size="Size.Large" Color="Color.Success" Class="mb-3" />
+                                <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-2">@L["RPT_SALES_PIPELINE"]</MudText>
+                                <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["HOME_FEAT_PIPELINE_DESC"]</MudText>
+                            </MudPaper>
+                        </MudItem>
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudPaper Outlined="true" Class="pa-5 rounded-xl h-100">
+                                <MudIcon Icon="@Icons.Material.Filled.SupportAgent" Size="Size.Large" Color="Color.Warning" Class="mb-3" />
+                                <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-2">@L["ENT_SUPPORT_CASES"]</MudText>
+                                <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["HOME_FEAT_SUPPORT_DESC"]</MudText>
+                            </MudPaper>
+                        </MudItem>
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudPaper Outlined="true" Class="pa-5 rounded-xl h-100">
+                                <MudIcon Icon="@Icons.Material.Filled.Dashboard" Size="Size.Large" Color="Color.Info" Class="mb-3" />
+                                <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-2">@L["HOME_FEAT_DASHBOARD_TITLE"]</MudText>
+                                <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["HOME_FEAT_DASHBOARD_DESC"]</MudText>
+                            </MudPaper>
+                        </MudItem>
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudPaper Outlined="true" Class="pa-5 rounded-xl h-100">
+                                <MudIcon Icon="@Icons.Material.Filled.ViewKanban" Size="Size.Large" Color="Color.Secondary" Class="mb-3" />
+                                <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-2">@L["NAV_KANBAN_BOARD"]</MudText>
+                                <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["HOME_FEAT_KANBAN_DESC"]</MudText>
+                            </MudPaper>
+                        </MudItem>
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudPaper Outlined="true" Class="pa-5 rounded-xl h-100">
+                                <MudIcon Icon="@Icons.Material.Filled.Psychology" Size="Size.Large" Color="Color.Primary" Class="mb-3" />
+                                <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-2">@L["HOME_AI_CARD_TITLE"]</MudText>
+                                <MudText Typo="Typo.body2" Color="Color.Secondary" Style="line-height: 1.75;">@L["HOME_AI_CARD_DESC"]</MudText>
+                            </MudPaper>
+                        </MudItem>
+                    </MudGrid>
+                </div>
+
+                <MudText Align="Align.Center" Typo="Typo.caption" Color="Color.Secondary" Class="mt-6 d-block">
+                    © 2026 MudBlazor CRM — AI Agent Platform
+                </MudText>
+            </MudContainer>
         </div>
-        <MudText>@L["HOME_SUBTITLE"]</MudText>
-        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-16">
-            <MudPaper Class="pa-8 mud-elevation-4">
-                <MudGrid Spacing="4">
-                    <MudItem xs="12">
-                        <MudPaper Class="pa-8 mud-elevation-2 rounded-lg" Style="background-color: var(--mud-palette-surface-lighten)">
-                            <MudGrid Spacing="4">
-                                <MudItem xs="12" md="8">
-                                    <MudText Typo="Typo.h4" GutterBottom>@L["HOME_HERO_TITLE"]</MudText>
-                                    <MudText Typo="Typo.body1" Class="mb-4">@L["HOME_HERO_DESC"]</MudText>
-                                    <MudButton Href="/login" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large">@L["UI_SIGN_IN"]</MudButton>
-                                    <MudButton Href="/register" Variant="Variant.Outlined" Color="Color.Secondary" Size="Size.Large" Class="ml-4">@L["NAV_REGISTER"]</MudButton>
-                                </MudItem>
-                            </MudGrid>
-                        </MudPaper>
-                    </MudItem>
-                    <MudItem xs="12">
-                        <MudText Typo="Typo.h5" Class="mb-4">@L["HOME_KEY_FEATURES"]</MudText>
-                        <MudGrid Spacing="4">
-                            <MudItem xs="12" md="4">
-                                <MudCard Class="mud-elevation-2 rounded-lg" Style="height: 100%;">
-                                    <MudCardContent Class="pa-6 text-center">
-                                        <MudIcon Icon="@Icons.Material.Filled.People" Size="Size.Large" Color="Color.Primary" Class="mb-3" />
-                                        <MudText Typo="Typo.subtitle1" GutterBottom>@L["HOME_FEAT_CUSTOMERS_TITLE"]</MudText>
-                                        <MudText Typo="Typo.body2">@L["HOME_FEAT_CUSTOMERS_DESC"]</MudText>
-                                    </MudCardContent>
-                                </MudCard>
-                            </MudItem>
-                            <MudItem xs="12" md="4">
-                                <MudCard Class="mud-elevation-2 rounded-lg" Style="height: 100%;">
-                                    <MudCardContent Class="pa-6 text-center">
-                                        <MudIcon Icon="@Icons.Material.Filled.TrendingUp" Size="Size.Large" Color="Color.Success" Class="mb-3" />
-                                        <MudText Typo="Typo.subtitle1" GutterBottom>@L["RPT_SALES_PIPELINE"]</MudText>
-                                        <MudText Typo="Typo.body2">@L["HOME_FEAT_PIPELINE_DESC"]</MudText>
-                                    </MudCardContent>
-                                </MudCard>
-                            </MudItem>
-                            <MudItem xs="12" md="4">
-                                <MudCard Class="mud-elevation-2 rounded-lg" Style="height: 100%;">
-                                    <MudCardContent Class="pa-6 text-center">
-                                        <MudIcon Icon="@Icons.Material.Filled.SupportAgent" Size="Size.Large" Color="Color.Warning" Class="mb-3" />
-                                        <MudText Typo="Typo.subtitle1" GutterBottom>@L["ENT_SUPPORT_CASES"]</MudText>
-                                        <MudText Typo="Typo.body2">@L["HOME_FEAT_SUPPORT_DESC"]</MudText>
-                                    </MudCardContent>
-                                </MudCard>
-                            </MudItem>
-                        </MudGrid>
-                    </MudItem>
-                    <MudItem xs="12">
-                        <MudGrid Spacing="4">
-                            <MudItem xs="12" md="4">
-                                <MudCard Class="mud-elevation-2 rounded-lg" Style="height: 100%;">
-                                    <MudCardContent Class="pa-6 text-center">
-                                        <MudIcon Icon="@Icons.Material.Filled.Dashboard" Size="Size.Large" Color="Color.Info" Class="mb-3" />
-                                        <MudText Typo="Typo.subtitle1" GutterBottom>@L["HOME_FEAT_DASHBOARD_TITLE"]</MudText>
-                                        <MudText Typo="Typo.body2">@L["HOME_FEAT_DASHBOARD_DESC"]</MudText>
-                                    </MudCardContent>
-                                </MudCard>
-                            </MudItem>
-                            <MudItem xs="12" md="4">
-                                <MudCard Class="mud-elevation-2 rounded-lg" Style="height: 100%;">
-                                    <MudCardContent Class="pa-6 text-center">
-                                        <MudIcon Icon="@Icons.Material.Filled.ViewKanban" Size="Size.Large" Color="Color.Secondary" Class="mb-3" />
-                                        <MudText Typo="Typo.subtitle1" GutterBottom>@L["NAV_KANBAN_BOARD"]</MudText>
-                                        <MudText Typo="Typo.body2">@L["HOME_FEAT_KANBAN_DESC"]</MudText>
-                                    </MudCardContent>
-                                </MudCard>
-                            </MudItem>
-                            <MudItem xs="12" md="4">
-                                <MudCard Class="mud-elevation-2 rounded-lg" Style="height: 100%;">
-                                    <MudCardContent Class="pa-6 text-center">
-                                        <MudIcon Icon="@Icons.Material.Filled.Inventory" Size="Size.Large" Color="Color.Tertiary" Class="mb-3" />
-                                        <MudText Typo="Typo.subtitle1" GutterBottom>@L["NAV_PRODUCTS_GROUP"]</MudText>
-                                        <MudText Typo="Typo.body2">@L["HOME_FEAT_PRODUCTS_DESC"]</MudText>
-                                    </MudCardContent>
-                                </MudCard>
-                            </MudItem>
-                        </MudGrid>
-                    </MudItem>
-                    <MudItem xs="12" Class="text-center mt-8">
-                        <MudText Typo="Typo.h6" Color="Color.Dark">@L["HOME_READY"]</MudText>
-                        <MudButton Href="/register" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" Class="mt-4">@L["UI_CREATE_ACCOUNT"]</MudButton>
-                    </MudItem>
-                </MudGrid>
-            </MudPaper>
-            <MudText Align="Align.Center" Class="mt-8">� 2026 MudBlazor CRM</MudText>
-        </MudContainer>
+
+        <style>
+            .home-hero {
+                border: 1px solid var(--mud-palette-lines-default);
+                background:
+                    radial-gradient(circle at top right, color-mix(in srgb, var(--mud-palette-primary) 16%, transparent), transparent 55%),
+                    radial-gradient(circle at bottom left, color-mix(in srgb, var(--mud-palette-secondary) 12%, transparent), transparent 50%),
+                    var(--mud-palette-surface);
+            }
+
+            .home-hero-orb {
+                width: 112px;
+                height: 112px;
+                border-radius: 50%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: linear-gradient(135deg, var(--mud-palette-primary), var(--mud-palette-secondary));
+                box-shadow: 0 18px 42px color-mix(in srgb, var(--mud-palette-primary) 35%, transparent);
+            }
+
+            .home-demo-card--admin {
+                border-top: 3px solid var(--mud-palette-primary);
+            }
+
+            .home-demo-card--user {
+                border-top: 3px solid var(--mud-palette-info);
+            }
+
+            .home-cred-box {
+                background: var(--mud-palette-background);
+                border: 1px solid var(--mud-palette-lines-default);
+            }
+
+            .home-cred-code {
+                font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+                font-size: 0.82rem;
+                font-weight: 600;
+                color: var(--mud-palette-text-primary);
+            }
+        </style>
     </NotAuthorized>
 </AuthorizeView>
 
@@ -113,6 +301,19 @@
             {
                 NavigationManager.NavigateTo("/crmdashboard", replace: true);
             }
+        }
+    }
+
+    private async Task CopyCredentials(string email, string password)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("crmAgentDriver.copyText", $"{email}\n{password}");
+            Snackbar.Add(L["HOME_DEMO_COPIED"], Severity.Success);
+        }
+        catch
+        {
+            Snackbar.Add($"{email} / {password}", Severity.Info);
         }
     }
 }
