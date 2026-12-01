@@ -245,6 +245,12 @@ builder.Logging.AddSerilog();
 
 var app = builder.Build();
 
+if (app.Services.GetRequiredService<IOptions<AgentOptions>>().Value.Enabled
+    && app.Services.GetRequiredService<IAgentHelpCatalog>() is AgentHelpService { IsHealthy: false } help)
+{
+    app.Logger.LogWarning("Agent help is unavailable ({Error}); how-to answers will not be grounded in the guide.", help.HealthError);
+}
+
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {

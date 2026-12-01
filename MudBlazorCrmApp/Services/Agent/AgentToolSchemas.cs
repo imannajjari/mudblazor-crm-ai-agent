@@ -14,6 +14,13 @@ public static class AgentToolSchemas
                         or "list_attachments" or "read_attachment" or "ask_attachment" or "finish")
         .ToArray();
 
+    private static readonly HashSet<string> HowToToolNames = HowToTools
+        .Select(t => t.GetProperty("function").GetProperty("name").GetString()!)
+        .ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>True when a how-to question is allowed to call this tool.</summary>
+    public static bool IsHowToTool(string name) => HowToToolNames.Contains(name);
+
     public static JsonElement[] GetTools() => Phase3Tools;
     public static JsonElement[] GetHowToTools() => HowToTools;
 
