@@ -1,15 +1,16 @@
 @inject AppService AppService
 @inject ISnackbar Snackbar
+@inject AppText L
 
 <MudDialog>
     <TitleContent>
         <MudText Typo="Typo.h6">
             <MudIcon Icon="@Icons.Material.Filled.Email" Class="mr-2" />
-            Send Email
+            @L["EMAIL_SEND"]
         </MudText>
     </TitleContent>
     <DialogContent>
-        <MudSelect T="long?" Value="_selectedTemplateId" ValueChanged="OnTemplateSelected" Label="Use Template" Clearable="true"
+        <MudSelect T="long?" Value="_selectedTemplateId" ValueChanged="OnTemplateSelected" Label="@L["EMAIL_USE_TEMPLATE"]" Clearable="true"
                    Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Description" Class="mb-3">
             @if (_templates != null)
             {
@@ -20,21 +21,21 @@
             }
         </MudSelect>
 
-        <MudTextField @bind-Value="To" Label="To" Required="true" RequiredError="Recipient is required"
+        <MudTextField @bind-Value="To" Label="@L["EMAIL_TO"]" Required="true" RequiredError="@L["EMAIL_TO_REQ"]"
                       Placeholder="email@example.com" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Person" />
-        <MudTextField @bind-Value="Subject" Label="Subject" Required="true" RequiredError="Subject is required"
+        <MudTextField @bind-Value="Subject" Label="@L["EMAIL_SUBJECT"]" Required="true" RequiredError="@L["EMAIL_SUBJECT_REQ"]"
                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Subject" Class="mt-3" />
-        <MudTextField @bind-Value="Body" Label="Message" Lines="10" Required="true" RequiredError="Message is required" Class="mt-3" />
+        <MudTextField @bind-Value="Body" Label="@L["EMAIL_MESSAGE"]" Lines="10" Required="true" RequiredError="@L["EMAIL_MESSAGE_REQ"]" Class="mt-3" />
         @if (_sending)
         {
             <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="mt-3" />
         }
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="OnCancel" Disabled="_sending">Cancel</MudButton>
+        <MudButton OnClick="OnCancel" Disabled="_sending">@L["ACTION_CANCEL"]</MudButton>
         <MudButton Color="Color.Primary" OnClick="OnSend" Disabled="_sending"
                    StartIcon="@Icons.Material.Filled.Send">
-            @(_sending ? "Sending..." : "Send")
+            @(_sending ? L["EMAIL_SENDING"] : L["AGENT_SEND"])
         </MudButton>
     </DialogActions>
 </MudDialog>
@@ -103,7 +104,7 @@
     {
         if (string.IsNullOrWhiteSpace(To) || string.IsNullOrWhiteSpace(Subject) || string.IsNullOrWhiteSpace(Body))
         {
-            Snackbar.Add("Please fill in all required fields.", Severity.Warning);
+            Snackbar.Add(L["EMAIL_FILL_REQUIRED"], Severity.Warning);
             return;
         }
 
@@ -112,7 +113,7 @@
         try
         {
             await AppService.SendEmailAsync(To, Subject, Body, null, EntityType, EntityId);
-            Snackbar.Add("Email sent successfully!", Severity.Success);
+            Snackbar.Add(L["EMAIL_SENT"], Severity.Success);
             MudDialog?.Close(DialogResult.Ok(true));
         }
         catch (Exception ex)

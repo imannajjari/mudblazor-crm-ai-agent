@@ -10,26 +10,26 @@
         </TitleContent>
         <DialogContent>
             <MudSelect @bind-Value="record.Type" Label="@L["FLD_TYPE"]" For="@(() => record.Type)">
-                <MudSelectItem Value="@("Email")">Email</MudSelectItem>
-                <MudSelectItem Value="@("Call")">Call</MudSelectItem>
-                <MudSelectItem Value="@("Meeting")">Meeting</MudSelectItem>
-                <MudSelectItem Value="@("Note")">Note</MudSelectItem>
-                <MudSelectItem Value="@("SMS")">SMS</MudSelectItem>
-                <MudSelectItem Value="@("VideoCall")">Video Call</MudSelectItem>
-                <MudSelectItem Value="@("InPerson")">In Person</MudSelectItem>
-                <MudSelectItem Value="@("SocialMedia")">Social Media</MudSelectItem>
+                <MudSelectItem Value="@("Email")">@L["OPT_EMAIL"]</MudSelectItem>
+                <MudSelectItem Value="@("Call")">@L["OPT_CALL"]</MudSelectItem>
+                <MudSelectItem Value="@("Meeting")">@L["OPT_MEETING"]</MudSelectItem>
+                <MudSelectItem Value="@("Note")">@L["OPT_NOTE"]</MudSelectItem>
+                <MudSelectItem Value="@("SMS")">@L["OPT_SMS"]</MudSelectItem>
+                <MudSelectItem Value="@("VideoCall")">@L["OPT_VIDEO_CALL"]</MudSelectItem>
+                <MudSelectItem Value="@("InPerson")">@L["OPT_IN_PERSON"]</MudSelectItem>
+                <MudSelectItem Value="@("SocialMedia")">@L["OPT_SOCIAL_MEDIA"]</MudSelectItem>
             </MudSelect>
             <MudSelect @bind-Value="record.Direction" Label="@L["FLD_DIRECTION"]" For="@(() => record.Direction)">
-                <MudSelectItem Value="@("Outbound")">Outbound</MudSelectItem>
-                <MudSelectItem Value="@("Inbound")">Inbound</MudSelectItem>
+                <MudSelectItem Value="@("Outbound")">@L["OPT_OUTBOUND"]</MudSelectItem>
+                <MudSelectItem Value="@("Inbound")">@L["OPT_INBOUND"]</MudSelectItem>
             </MudSelect>
             <MudTextField @bind-Value="record.Subject" For="@(() => record.Subject)" Label="@L["FLD_SUBJECT"]" />
             <MudTextField @bind-Value="record.Body" For="@(() => record.Body)" Label="@L["FLD_BODY"]" Lines="4" />
             <MudSelect @bind-Value="record.Status" Label="@L["FLD_STATUS"]" For="@(() => record.Status)">
-                <MudSelectItem Value="@("Completed")">Completed</MudSelectItem>
-                <MudSelectItem Value="@("Pending")">Pending</MudSelectItem>
-                <MudSelectItem Value="@("Scheduled")">Scheduled</MudSelectItem>
-                <MudSelectItem Value="@("Cancelled")">Cancelled</MudSelectItem>
+                <MudSelectItem Value="@("Completed")">@L["OPT_COMPLETED"]</MudSelectItem>
+                <MudSelectItem Value="@("Pending")">@L["OPT_PENDING"]</MudSelectItem>
+                <MudSelectItem Value="@("Scheduled")">@L["OPT_SCHEDULED"]</MudSelectItem>
+                <MudSelectItem Value="@("Cancelled")">@L["OPT_CANCELLED"]</MudSelectItem>
             </MudSelect>
             <MudNumericField @bind-Value="record.ContactId" For="@(() => record.ContactId)" Label="@L["FLD_CONTACT_ID"]" />
             <MudNumericField @bind-Value="record.CustomerId" For="@(() => record.CustomerId)" Label="@L["FLD_CUSTOMER_ID"]" />

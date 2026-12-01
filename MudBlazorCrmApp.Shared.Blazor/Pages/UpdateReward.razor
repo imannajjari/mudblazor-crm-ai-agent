@@ -110,7 +110,7 @@ else
     {
         if (file.ContentType != "image/png" && file.ContentType != "image/jpeg")
         {
-            Snackbar.Add("Only PNG or JPEG images can be uploaded.", Severity.Error);
+            Snackbar.Add(L["ATT_ONLY_PNG_JPEG"], Severity.Error);
             return null;
         }
 

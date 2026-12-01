@@ -1,8 +1,9 @@
-<MudDrawer Anchor="Anchor.Right"
+<MudDrawer Anchor="Anchor.End"
            @bind-Open="ThemingDrawerOpen"
            Elevation="1"
            Variant="@DrawerVariant.Temporary"
-           Width="260px">
+           Width="260px"
+           Style="z-index: 1460;">
     <MudDrawerHeader Class="align-center">
         <MudText Typo="Typo.body1">
             <b>Themes</b>
@@ -70,7 +71,8 @@
 <MudOverlay DarkBackground="false"
             OnClick="@(() => ThemingDrawerOpenChanged.InvokeAsync(false))"
             Visible="ThemingDrawerOpen"
-            VisibleChanged="ThemingDrawerOpenChanged" />
+            VisibleChanged="ThemingDrawerOpenChanged"
+            Style="z-index: 1455;" />
 
 
 <style>

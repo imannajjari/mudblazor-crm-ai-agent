@@ -8,6 +8,7 @@
 @inject NavigationManager Navigation
 @inject AppText L
 @inject AgentClientService Agent
+@inject IJSRuntime JSRuntime
 @inject Microsoft.Extensions.Logging.ILogger<NavMenu> Logger
 
 <MudThemeProvider @ref="mudThemeProvider" Theme="_theme" IsDarkMode="_isDarkMode" />
@@ -81,7 +82,7 @@
                     {
                         <MudButton Size="Size.Small" OnClick="MarkAllRead">@L["HEADER_MARK_ALL_READ"]</MudButton>
                     }
-                    <MudIconButton Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" OnClick="RefreshNotifications" title="Check for alerts" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" OnClick="RefreshNotifications" title="@L["HEADER_CHECK_ALERTS"]" />
                 </MudStack>
                 <MudDivider Class="mb-2" />
                 @if (_notifications == null || _notifications.Count == 0)
@@ -107,24 +108,43 @@
             </MudPopover>
         </Authorized>
     </AuthorizeView>
-    <ThemesMenu @bind-ThemingDrawerOpen="_themingDrawerOpen"
-            ThemeManager="_themeManager"
-            ThemeManagerChanged="ThemeManagerChanged" />
-
-    <MudLink OnClick="@(() => _themingDrawerOpen = true)" Color="Color.Inherit">
-        <MudTooltip Arrow="true"
-                    Placement="Placement.Left"
-                    Text="@L["HEADER_THEMES"]">
-            <MudIcon Icon="@Icons.Material.Outlined.Brush"
-                    Color="Color.Inherit"
-                    Class="mr-5"/>
-        </MudTooltip>
-        </MudLink>
+    <MudTooltip Arrow="true"
+                Placement="Placement.Bottom"
+                Text="@(L.IsRtl ? "Switch to English" : "تغییر به فارسی")">
+        <MudButton Color="Color.Inherit"
+                   Size="Size.Small"
+                   Variant="Variant.Text"
+                   OnClick="ToggleLanguage"
+                   Class="mx-1"
+                   Style="min-width:42px;font-weight:600;"
+                   data-testid="language-toggle-button">
+            @(L.IsRtl ? "EN" : "فا")
+        </MudButton>
+    </MudTooltip>
+    <MudTooltip Arrow="true"
+                Placement="Placement.Bottom"
+                Text="@L["HEADER_THEMES"]">
+        <MudIconButton Icon="@Icons.Material.Outlined.Brush"
+                       Color="Color.Inherit"
+                       Class="mx-1"
+                       OnClick="@(() => _themingDrawerOpen = true)"
+                       aria-label="@L["HEADER_THEMES"]" />
+    </MudTooltip>
     @* <MudLink Href="https://github.com/donpotts/MudBlazorCrmApp" Target="_blank" Color="Color.Inherit" Class="mr-3">
         <MudIcon Icon="@Icons.Custom.Brands.GitHub" />
     </MudLink> *@
-    <MudLink Href="https://www.ask2app.com/" Color="Color.Inherit">@L["HEADER_ABOUT"]</MudLink>
+    <MudButton Href="/about"
+               Color="Color.Inherit"
+               Size="Size.Small"
+               Variant="Variant.Text"
+               Class="mx-1"
+               Style="font-weight:600;">
+        @L["HEADER_ABOUT"]
+    </MudButton>
 </MudAppBar>
+<ThemesMenu @bind-ThemingDrawerOpen="_themingDrawerOpen"
+            ThemeManager="_themeManager"
+            ThemeManagerChanged="ThemeManagerChanged" />
 <MudDrawer @bind-Open="drawerOpen" ClipMode="DrawerClipMode.Docked" Color="Color.Inherit" Elevation="1">
     <MudNavMenu Bordered="true" Class="pt-2">
         <AuthorizeView>
@@ -274,6 +294,12 @@
 
     protected override async Task OnInitializedAsync()
     {
+        var savedLang = await LocalStorageService.GetAsync<string>("appLanguage");
+        if (!string.IsNullOrWhiteSpace(savedLang))
+        {
+            L.SetLanguage(savedLang);
+        }
+
         _themeManager = await LocalStorageService.GetAsync<ThemeManagerModel>("themeManager")
             ?? new()
             {
@@ -319,12 +345,38 @@
                                                         
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && mudThemeProvider != null)
+        if (firstRender)
         {
-            isDarkMode = await mudThemeProvider.GetSystemDarkModeAsync();
-            StateHasChanged();
+            await SyncDocumentDirectionAsync();
+            if (mudThemeProvider != null)
+            {
+                isDarkMode = await mudThemeProvider.GetSystemDarkModeAsync();
+                StateHasChanged();
 
-            await mudThemeProvider.WatchSystemDarkModeAsync(OnSystemPreferenceChanged);
+                await mudThemeProvider.WatchSystemDarkModeAsync(OnSystemPreferenceChanged);
+            }
+        }
+    }
+
+    private async Task ToggleLanguage()
+    {
+        var next = L.IsRtl ? "en" : "fa";
+        await LocalStorageService.SetAsync("appLanguage", next);
+        L.SetLanguage(next);
+        await SyncDocumentDirectionAsync();
+    }
+
+    private async Task SyncDocumentDirectionAsync()
+    {
+        try
+        {
+            var lang = L.Language;
+            var dir = L.IsRtl ? "rtl" : "ltr";
+            await JSRuntime.InvokeVoidAsync("eval", $"document.documentElement.lang='{lang}';document.documentElement.dir='{dir}';");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogDebug(ex, "NavMenu could not sync document language/direction");
         }
     }
 

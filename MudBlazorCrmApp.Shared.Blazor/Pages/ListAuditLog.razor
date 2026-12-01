@@ -1,4 +1,4 @@
-﻿@page "/auditlog"
+@page "/auditlog"
 @inject AppService AppService
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
@@ -17,22 +17,22 @@
     <MudGrid>
         <MudItem xs="12" sm="6" md="3">
             <MudSelect T="string" Label="@L["FLD_ENTITY_TYPE"]" @bind-Value="_filterEntityType" @bind-Value:after="OnFilterChanged" Clearable="true">
-                <MudSelectItem Value="@("Customer")">Customer</MudSelectItem>
-                <MudSelectItem Value="@("Contact")">Contact</MudSelectItem>
-                <MudSelectItem Value="@("Lead")">Lead</MudSelectItem>
-                <MudSelectItem Value="@("Opportunity")">Opportunity</MudSelectItem>
-                <MudSelectItem Value="@("Sale")">Sale</MudSelectItem>
-                <MudSelectItem Value="@("SupportCase")">Support Case</MudSelectItem>
-                <MudSelectItem Value="@("Communication")">Communication</MudSelectItem>
+                <MudSelectItem Value="@("Customer")">@L["OPT_ENTITY_CUSTOMER"]</MudSelectItem>
+                <MudSelectItem Value="@("Contact")">@L["OPT_ENTITY_CONTACT"]</MudSelectItem>
+                <MudSelectItem Value="@("Lead")">@L["OPT_ENTITY_LEAD"]</MudSelectItem>
+                <MudSelectItem Value="@("Opportunity")">@L["OPT_ENTITY_OPPORTUNITY"]</MudSelectItem>
+                <MudSelectItem Value="@("Sale")">@L["OPT_ENTITY_SALE"]</MudSelectItem>
+                <MudSelectItem Value="@("SupportCase")">@L["OPT_ENTITY_SUPPORT_CASE"]</MudSelectItem>
+                <MudSelectItem Value="@("Communication")">@L["OPT_COMMUNICATION"]</MudSelectItem>
             </MudSelect>
         </MudItem>
         <MudItem xs="12" sm="6" md="3">
             <MudSelect T="string" Label="@L["FLD_CHANGE_TYPE"]" @bind-Value="_filterChangeType" @bind-Value:after="OnFilterChanged" Clearable="true">
-                <MudSelectItem Value="@("Insert")">Insert</MudSelectItem>
-                <MudSelectItem Value="@("Update")">Update</MudSelectItem>
-                <MudSelectItem Value="@("Delete")">Delete</MudSelectItem>
-                <MudSelectItem Value="@("SoftDelete")">Soft Delete</MudSelectItem>
-                <MudSelectItem Value="@("Restore")">Restore</MudSelectItem>
+                <MudSelectItem Value="@("Insert")">@L["OPT_AUDIT_INSERT"]</MudSelectItem>
+                <MudSelectItem Value="@("Update")">@L["OPT_AUDIT_UPDATE"]</MudSelectItem>
+                <MudSelectItem Value="@("Delete")">@L["OPT_AUDIT_DELETE"]</MudSelectItem>
+                <MudSelectItem Value="@("SoftDelete")">@L["OPT_AUDIT_SOFT_DELETE"]</MudSelectItem>
+                <MudSelectItem Value="@("Restore")">@L["OPT_AUDIT_RESTORE"]</MudSelectItem>
             </MudSelect>
         </MudItem>
         <MudItem xs="12" sm="6" md="3">
