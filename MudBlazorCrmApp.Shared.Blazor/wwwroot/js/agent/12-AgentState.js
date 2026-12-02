@@ -67,7 +67,9 @@
     }
 
     function handleDockResize(e, panel, dir) {
-        if (dir !== 'e' || !document.body.classList.contains('agent-dock-left')) return;
+        const isLtr = document.documentElement.dir === 'ltr';
+        const expectedDir = isLtr ? 'w' : 'e';
+        if (dir !== expectedDir || !document.body.classList.contains('agent-dock-left')) return;
         const target = e.currentTarget ?? e.target;
         e.preventDefault();
         e.stopPropagation();
@@ -76,7 +78,8 @@
         const startW = rect.width;
         try { target.setPointerCapture(e.pointerId); } catch { /* ignore */ }
         function onMove(ev) {
-            const w = Math.min(window.innerWidth * 0.6, Math.max(320, startW + (ev.clientX - startX)));
+            const delta = isLtr ? (startX - ev.clientX) : (ev.clientX - startX);
+            const w = Math.min(window.innerWidth * 0.6, Math.max(320, startW + delta));
             document.body.style.setProperty('--agent-dock-w', Math.round(w) + 'px');
         }
         function onUp() {
@@ -102,11 +105,13 @@
             if (e.button !== 0 || !document.body.classList.contains('agent-dock-left')) return;
             const panel = document.querySelector('[data-testid="agent-panel"]');
             if (!panel) return;
+            const isLtr = document.documentElement.dir === 'ltr';
             const startX = e.clientX;
             const startW = panel.getBoundingClientRect().width;
             try { edge.setPointerCapture(e.pointerId); } catch { /* ignore */ }
             const onMove = (ev) => {
-                const w = Math.min(window.innerWidth * 0.6, Math.max(320, startW + (ev.clientX - startX)));
+                const delta = isLtr ? (startX - ev.clientX) : (ev.clientX - startX);
+                const w = Math.min(window.innerWidth * 0.6, Math.max(320, startW + delta));
                 document.body.style.setProperty('--agent-dock-w', Math.round(w) + 'px');
             };
             const onUp = () => {
@@ -134,6 +139,11 @@
         if (atEnd) box.scrollTop = box.scrollHeight;
     }
 
+    function setDocumentDirection(lang, dir) {
+        document.documentElement.lang = String(lang || 'fa');
+        document.documentElement.dir = dir === 'ltr' ? 'ltr' : 'rtl';
+    }
+
     function loadPanelState(key) {
         try { return localStorage.getItem(String(key)) || ''; } catch { return ''; }
     }
@@ -145,7 +155,7 @@
     Object.assign(A, {
         savePanelState, loadPanelState, clearPanelState,
         mergePanelState, isPhone, measureAppbar, applyDockMode,
-        handleDockResize, bindDockEdge, growComposerBox,
+        handleDockResize, bindDockEdge, growComposerBox, setDocumentDirection,
     });
 
 })();

@@ -1,4 +1,4 @@
-﻿@inject AppService AppService
+@inject AppService AppService
 @inject ISnackbar Snackbar
 @inject HttpClient HttpClient
 @inject AppText L
@@ -16,25 +16,25 @@
             <MudNumericField @bind-Value="record.ProductId" For="@(() => record.ProductId)" Label="@L["FLD_PRODUCT_ID"]" />
             <MudNumericField @bind-Value="record.ServiceId" For="@(() => record.ServiceId)" Label="@L["FLD_SERVICE_ID"]" />
             <MudSelect @bind-Value="record.Priority" Label="@L["FLD_PRIORITY"]" For="@(() => record.Priority)">
-                <MudSelectItem Value="@("Low")">Low</MudSelectItem>
-                <MudSelectItem Value="@("Medium")">Medium</MudSelectItem>
-                <MudSelectItem Value="@("High")">High</MudSelectItem>
-                <MudSelectItem Value="@("Critical")">Critical</MudSelectItem>
+                <MudSelectItem Value="@("Low")">@L["OPT_LOW"]</MudSelectItem>
+                <MudSelectItem Value="@("Medium")">@L["OPT_MEDIUM"]</MudSelectItem>
+                <MudSelectItem Value="@("High")">@L["OPT_HIGH"]</MudSelectItem>
+                <MudSelectItem Value="@("Critical")">@L["OPT_CRITICAL"]</MudSelectItem>
             </MudSelect>
             <MudSelect @bind-Value="record.Status" Label="@L["FLD_STATUS"]" For="@(() => record.Status)">
-                <MudSelectItem Value="@("New")">New</MudSelectItem>
-                <MudSelectItem Value="@("Open")">Open</MudSelectItem>
-                <MudSelectItem Value="@("In Progress")">In Progress</MudSelectItem>
-                <MudSelectItem Value="@("Waiting on Customer")">Waiting on Customer</MudSelectItem>
-                <MudSelectItem Value="@("Resolved")">Resolved</MudSelectItem>
-                <MudSelectItem Value="@("Closed")">Closed</MudSelectItem>
+                <MudSelectItem Value="@("New")">@L["OPT_NEW"]</MudSelectItem>
+                <MudSelectItem Value="@("Open")">@L["OPT_OPEN"]</MudSelectItem>
+                <MudSelectItem Value="@("In Progress")">@L["OPT_IN_PROGRESS"]</MudSelectItem>
+                <MudSelectItem Value="@("Waiting on Customer")">@L["OPT_WAITING_CUSTOMER"]</MudSelectItem>
+                <MudSelectItem Value="@("Resolved")">@L["OPT_RESOLVED"]</MudSelectItem>
+                <MudSelectItem Value="@("Closed")">@L["OPT_CLOSED"]</MudSelectItem>
             </MudSelect>
             <MudTextField @bind-Value="record.Category" For="@(() => record.Category)" Label="@L["FLD_CATEGORY"]" />
             <MudSelect @bind-Value="record.Channel" Label="@L["FLD_CHANNEL"]" For="@(() => record.Channel)">
-                <MudSelectItem Value="@("Email")">Email</MudSelectItem>
-                <MudSelectItem Value="@("Phone")">Phone</MudSelectItem>
-                <MudSelectItem Value="@("Chat")">Chat</MudSelectItem>
-                <MudSelectItem Value="@("Portal")">Portal</MudSelectItem>
+                <MudSelectItem Value="@("Email")">@L["OPT_EMAIL"]</MudSelectItem>
+                <MudSelectItem Value="@("Phone")">@L["OPT_PHONE"]</MudSelectItem>
+                <MudSelectItem Value="@("Chat")">@L["OPT_CHAT"]</MudSelectItem>
+                <MudSelectItem Value="@("Portal")">@L["OPT_PORTAL"]</MudSelectItem>
             </MudSelect>
             <MudTextField @bind-Value="record.Description" For="@(() => record.Description)" Label="@L["FLD_DESCRIPTION"]" Lines="3" />
             <MudTextField @bind-Value="record.AssignedUserId" For="@(() => record.AssignedUserId)" Label="@L["FLD_ASSIGNED_USER_ID"]" />
@@ -122,7 +122,7 @@
     {
         if (file.ContentType != "image/png" && file.ContentType != "image/jpeg")
         {
-            Snackbar.Add("Only PNG or JPEG images can be uploaded.", Severity.Error);
+            Snackbar.Add(L["ATT_ONLY_PNG_JPEG"], Severity.Error);
             return null;
         }
 

@@ -7,7 +7,10 @@
 }
 
 html, body {
-    font-family: 'Vazirmatn', 'Tahoma', 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-family: 'Vazirmatn', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
 }
 
 /* =================================================================== */
@@ -418,16 +421,49 @@ html, body {
     box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08) !important;
 }
 
+.mud-layout {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+}
+
+.mud-main-content {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.mud-main-content > .mud-container {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    max-width: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
 .mud-card,
 /* The agent panel opts out of the global paper polish: its own floating shadow + 2px ring in
    agent-panel.css is what separates it from the page (user feedback 2026-11-29), and this rule's
    (0,2,0) !important shadow was overriding it. */
 .mud-paper.mud-elevation-1:not(.agent-panel__body),
 .mud-table {
+    max-width: 100%;
+    overflow: hidden;
     border-radius: 14px !important;
     border: 1px solid var(--mud-palette-lines-default);
     box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04) !important;
     transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.mud-table-container {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto !important;
 }
 
 .mud-table-root thead th {
@@ -442,4 +478,38 @@ html, body {
 .mud-button-root {
     border-radius: 10px;
     letter-spacing: 0;
+}
+
+.mud-dialog {
+    border-radius: 16px !important;
+}
+
+.mud-navmenu .mud-nav-link {
+    border-radius: 10px;
+    margin: 2px 8px;
+    width: calc(100% - 16px);
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.mud-navmenu .mud-nav-link.active:not(.mud-nav-link-disabled) {
+    font-weight: 600;
+    background-color: color-mix(in srgb, var(--mud-palette-primary) 12%, transparent);
+}
+
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.35);
+    border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.55);
 }

@@ -15,7 +15,17 @@ public sealed class AgentClientService(
 {
     public event Action? OnStateChanged;
     public event Action? OnLogoutCleared;
+    public event Action<string>? OnDraftPromptSet;
+    public string? PendingDraftPrompt { get; set; }
     public bool SuppressStateSave { get; private set; }
+
+    public void OpenWithPrompt(string prompt)
+    {
+        if (string.IsNullOrWhiteSpace(prompt)) return;
+        PendingDraftPrompt = prompt.Trim();
+        IsDrawerOpen = true;
+        OnDraftPromptSet?.Invoke(PendingDraftPrompt);
+    }
 
     private bool _isDrawerOpen;
     public bool IsDrawerOpen
@@ -340,7 +350,7 @@ public sealed class AgentClientService(
             var activeFiles = AttachedFiles.Where(f => f.Error == null && f.ExpiresUtc > DateTime.UtcNow).ToList();
             toolDispatcher.ResetSafety(isDeleteGoal, activeFiles.Count > 0, adviceOnlyGoal);
             toolDispatcher.SetUserEvidence(goal);
-            var snapshotJson = await toolDispatcher.CaptureSnapshotAsync(ct);
+            var snapshotJson = await toolDispatcher.CaptureSnapshotWithRoutesAsync(15, ct);
             tracker.NoteFingerprint(AgentTaskRepeatTracker.ExtractFingerprint(snapshotJson));
             var goalPrefix = isDeleteGoal ? "[Delete task: yes]\n" : string.Empty;
             // The outcomes block follows the goal line, so server guards that read the first line are unaffected.
@@ -408,6 +418,7 @@ public sealed class AgentClientService(
                 }));
             }
 
+            AgentClientTranscriptHelper.PruneOldToolSnapshots(messages, logger);
             var stepRes = await _stepApi.PostStepAsync(messages, run, ct);
             if (stepRes == null)
             {
@@ -586,7 +597,8 @@ public sealed class AgentClientService(
             _lastLedger.AddRange(ledger.Distinct(StringComparer.Ordinal));
             messages.Add(AgentClientTranscriptHelper.SerializeToolResult(call.Id, resJson));
 
-            if (isFinish && allowLearningNudge && tracker.ShouldNudgeLearning())
+            // A task that saved a record must end at the first finish: the nudge costs another full model call.
+            if (isFinish && allowLearningNudge && !toolDispatcher.SavedThisTask && tracker.ShouldNudgeLearning())
             {
                 // One-shot learning nudge: a long task that never touched remember/correct_fact
                 // gets one chance to record a lesson; the next finish is accepted unconditionally.

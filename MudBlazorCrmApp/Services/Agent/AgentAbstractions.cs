@@ -21,6 +21,7 @@ public interface IAgentHelpCatalog
 {
     List<HelpSearchHit> Search(string query, int maxResults = 3);
     HelpSearchHit? GetPage(string titleQuery);
+    List<HelpSearchHit> GetAllSections() => [];
 }
 
 public sealed record ServerToolContext(

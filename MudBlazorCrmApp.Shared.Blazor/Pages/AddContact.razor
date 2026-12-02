@@ -1,4 +1,4 @@
-﻿@inject AppService AppService
+@inject AppService AppService
 @inject ISnackbar Snackbar
 @inject HttpClient HttpClient
 @inject AppText L
@@ -21,16 +21,16 @@
             <MudTextField @bind-Value="record.LinkedInUrl" For="@(() => record.LinkedInUrl)" Label="@L["FLD_LINKEDIN"]" />
             <MudSelect @bind-Value="record.Status" Label="@L["FLD_STATUS"]" For="@(() => record.Status)">
                 <MudSelectItem Value="@((string?)null)">-- Select --</MudSelectItem>
-                <MudSelectItem Value="@("Active")">Active</MudSelectItem>
-                <MudSelectItem Value="@("Inactive")">Inactive</MudSelectItem>
-                <MudSelectItem Value="@("Prospect")">Prospect</MudSelectItem>
+                <MudSelectItem Value="@("Active")">@L["OPT_ACTIVE"]</MudSelectItem>
+                <MudSelectItem Value="@("Inactive")">@L["OPT_INACTIVE"]</MudSelectItem>
+                <MudSelectItem Value="@("Prospect")">@L["OPT_PROSPECT"]</MudSelectItem>
             </MudSelect>
             <MudSelect @bind-Value="record.PreferredContactMethod" Label="@L["FLD_PREFERRED_METHOD"]" For="@(() => record.PreferredContactMethod)">
                 <MudSelectItem Value="@((string?)null)">-- Select --</MudSelectItem>
-                <MudSelectItem Value="@("Email")">Email</MudSelectItem>
-                <MudSelectItem Value="@("Phone")">Phone</MudSelectItem>
-                <MudSelectItem Value="@("SMS")">SMS</MudSelectItem>
-                <MudSelectItem Value="@("LinkedIn")">LinkedIn</MudSelectItem>
+                <MudSelectItem Value="@("Email")">@L["OPT_EMAIL"]</MudSelectItem>
+                <MudSelectItem Value="@("Phone")">@L["OPT_PHONE"]</MudSelectItem>
+                <MudSelectItem Value="@("SMS")">@L["OPT_SMS"]</MudSelectItem>
+                <MudSelectItem Value="@("LinkedIn")">@L["OPT_LINKEDIN"]</MudSelectItem>
             </MudSelect>
             <MudCheckBox @bind-Value="record.IsPrimary" Label="@L["FLD_PRIMARY_CONTACT"]" />
             <MudCheckBox @bind-Value="record.DoNotContact" Label="@L["FLD_DO_NOT_CONTACT"]" />
@@ -135,7 +135,7 @@
     {
         if (file.ContentType != "image/png" && file.ContentType != "image/jpeg")
         {
-            Snackbar.Add("Only PNG or JPEG images can be uploaded.", Severity.Error);
+            Snackbar.Add(L["ATT_ONLY_PNG_JPEG"], Severity.Error);
             return null;
         }
 

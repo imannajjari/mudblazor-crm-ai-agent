@@ -50,6 +50,8 @@
     // open a form are read when no form is open (formOpen === false), so they never ask.
     const OPEN_FORM_RE = /^(\+\s*)?(add|new|create)( new)?$/;
     const FA_OPEN_FORM_RE = /^(افزودن|جدید|ایجاد)( جدید)?$/;
+    // The grid header's "Add filter" only opens a filter row (seen live on the Customers grid: it was classified as a save).
+    const GRID_FILTER_RE = /^(add filter|افزودن فیلتر)$/;
 
     // formOpen: true/false from the snapshot (isFormOpen). Omitted = unknown, so the save rules apply.
     // kind: 'link' | 'button' (optional). A link with an unknown label is plain navigation, so it is
@@ -57,6 +59,7 @@
     function classifyRisk(label, kind, formOpen) {
         const t = A.cleanText(label).toLowerCase();
         if (formOpen === false && (OPEN_FORM_RE.test(t) || FA_OPEN_FORM_RE.test(t))) return 'read';
+        if (GRID_FILTER_RE.test(t)) return 'read';
         if (DESTRUCTIVE_RE.test(t) || hasAny(t, FA_DESTRUCTIVE)) return 'destructive';
         if (CONFIRM_RE.test(t) || t === 'بله') return 'confirm';
         if (OUTBOUND_RE.test(t) || hasAny(t, FA_OUTBOUND)) return 'outbound';
@@ -72,19 +75,38 @@
     // True when a visible input of the page or dialog is a form field: list search boxes, grid
     // toolbars and grid header filters do not count, so an Add button on a list stays a plain open.
     const SEARCH_PLACEHOLDER_RE = /جستجو|search/i;
-    // Fail-closed: a dialog, a <form>, a checkbox/switch/file input all count as an open form, so an
-    // Add button there keeps its save risk.
+    // Fail-closed: a dialog, a visible <form>, or a checkbox/switch/file input outside a list counts as an open
+    // form, so an Add button there keeps its save risk. Row checkboxes and grid filters never count (a selectable
+    // list is still a list); other free-standing inputs count unless they look like a search box.
     function isFormOpen(root) {
         if (root.matches?.('.mud-dialog') || root.closest?.('.mud-dialog')) return true;
-        if (root.querySelector('form, .mud-form, input[type=file], .mud-checkbox, .mud-switch')) return true;
+        if (Array.from(root.querySelectorAll('form, .mud-form')).some(A.isVisible)) return true;
+        if (Array.from(root.querySelectorAll('input[type=file], .mud-checkbox, .mud-switch')).some(el => A.isVisible(el) && !el.closest('.mud-table, .mud-data-grid'))) return true;
         return Array.from(root.querySelectorAll('.mud-input-control')).some(ctrl => {
-            if (!A.isVisible(ctrl) || ctrl.closest('.mud-toolbar, .mud-table-toolbar, .mud-table-head, .mud-table-pagination')) return false;
+            if (!A.isVisible(ctrl) || ctrl.closest('.mud-toolbar, .mud-table, .mud-data-grid, .mud-table-toolbar, .mud-table-head, .mud-table-pagination')) return false;
             const input = ctrl.querySelector('input.mud-input-slot, textarea.mud-input-slot');
             if (!input || input.type === 'hidden') return false;
             return !SEARCH_PLACEHOLDER_RE.test(input.getAttribute('placeholder') || input.getAttribute('aria-label') || '');
         });
     }
 
-    Object.assign(A, { classifyRisk, isSensitiveLabel, isFormOpen });
+    // The permission mode is only changed by a real pointer or key press: an event the page itself
+    // dispatches (isTrusted === false) on the mode picker is dropped before Blazor sees it. The hidden
+    // native <select data-testid="agent-mode"> is left alone on purpose: the e2e suite drives it, and the
+    // driver never targets elements inside the panel.
+    const MODE_PICKER_SELECTOR = '.agent-mode__trigger, .agent-mode__menu, .agent-mode-backdrop';
+    const GUARDED_EVENTS = ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'keydown', 'keyup'];
+    function shouldDropModePickerEvent(ev) {
+        return !!ev && ev.isTrusted === false && !!ev.target?.closest?.(MODE_PICKER_SELECTOR);
+    }
+    if (typeof window.addEventListener === 'function') {
+        GUARDED_EVENTS.forEach(type => window.addEventListener(type, ev => {
+            if (!shouldDropModePickerEvent(ev)) return;
+            ev.stopImmediatePropagation();
+            ev.preventDefault();
+        }, true));
+    }
+
+    Object.assign(A, { classifyRisk, isSensitiveLabel, isFormOpen, shouldDropModePickerEvent });
 
 })();

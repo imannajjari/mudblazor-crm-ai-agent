@@ -67,6 +67,16 @@ public sealed partial class AgentHelpService : IAgentHelpCatalog
             .ToList();
     }
 
+    public List<HelpSearchHit> GetAllSections()
+    {
+        if (!IsHealthy || _sections.Count == 0)
+            return [];
+
+        return _sections
+            .Select((s, idx) => new HelpSearchHit(s.Title, s.Content, idx + 1))
+            .ToList();
+    }
+
     public HelpSearchHit? GetPage(string titleQuery)
     {
         if (!IsHealthy) return null;
@@ -99,7 +109,7 @@ public sealed partial class AgentHelpService : IAgentHelpCatalog
         }
         catch (IOException ex)
         {
-            return (result, false, ex.Message);
+            return (result, false, $"Help docs could not be read ({ex.GetType().Name}).");
         }
     }
 

@@ -288,10 +288,40 @@ public class AgentExtendedTests
         {
             Enabled = true, Provider = provider, BaseUrl = baseUrl, AttachmentsEnabled = attachmentsEnabled
         });
-        var controller = new AgentController(null!, new AgentAttachmentPolicy(opts), opts);
+        var controller = new AgentController(null!, new AgentAttachmentPolicy(opts), opts)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "u1")], "test")) }
+            }
+        };
 
         var ok = Assert.IsType<OkObjectResult>(controller.Status().Result);
         Assert.Equal(expected, Assert.IsType<AgentStatusModel>(ok.Value).AttachmentsEnabled);
+    }
+
+    [Fact]
+    public void Status_ForAnAnonymousCaller_ReturnsOnlyTheEnabledFlag()
+    {
+        var opts = Options.Create(new AgentOptions
+        {
+            Enabled = true, MaxTaskSteps = 7, MaxTaskCostUsd = 3.21m, ShowCost = false, Vision = false
+        });
+        var controller = new AgentController(null!, new AgentAttachmentPolicy(opts), opts)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
+
+        var model = Assert.IsType<AgentStatusModel>(Assert.IsType<OkObjectResult>(controller.Status().Result).Value);
+
+        Assert.True(model.UseAgent);
+        var defaults = new AgentStatusModel();
+        Assert.Equal(defaults.MaxTaskSteps, model.MaxTaskSteps);
+        Assert.Equal(defaults.MaxTaskCostUsd, model.MaxTaskCostUsd);
+        Assert.Equal(defaults.ShowCost, model.ShowCost);
+        Assert.Equal(defaults.Vision, model.Vision);
+        Assert.Equal(defaults.MaxPriorTurns, model.MaxPriorTurns);
+        Assert.Equal(defaults.MaxTaskModelCalls, model.MaxTaskModelCalls);
     }
 
     [Fact]
@@ -330,6 +360,30 @@ public class AgentExtendedTests
         Assert.Contains("\"ok\":false", emptyRightClick.ResultJson);
 
         Assert.Equal(["clearFilters", "sortGrid", "rightClick"], host.Calls);
+    }
+
+    [Fact]
+    public async Task ClearFilters_AsksLightPermission_AndDoesNotClearWhenDeclined()
+    {
+        var host = new RecordingUiHost { DenyAuthorization = true };
+        var ctx = new UiToolContext(
+            "{}", AgentMode.Manual, [], new AgentSafetyState(),
+            (_, _, _) => Task.FromResult(PermissionDecision.Deny),
+            (_, _, _) => Task.FromResult(""),
+            (_, _, _, _, _) => Task.CompletedTask,
+            host);
+
+        var denied = await new ClearFiltersHandler().ExecuteAsync(JsonDocument.Parse("{}").RootElement, ctx, CancellationToken.None);
+
+        Assert.Contains("\"blocked\":true", denied.ResultJson);
+        Assert.Equal(["Clear filters|light"], host.Authorized);
+        Assert.Empty(host.Calls);
+
+        host.DenyAuthorization = false;
+        await new ClearFiltersHandler().ExecuteAsync(JsonDocument.Parse("""{"restore":true}""").RootElement, ctx, CancellationToken.None);
+
+        Assert.Equal(["Clear filters|light"], host.Authorized);
+        Assert.Equal(["restoreFilters"], host.Calls);
     }
 
     [Fact]
@@ -1092,6 +1146,8 @@ public class AgentExtendedTests
     private sealed class RecordingUiHost : IAgentUiHost
     {
         public List<string> Calls { get; } = [];
+        public List<string> Authorized { get; } = [];
+        public bool DenyAuthorization { get; set; }
         public Task<string> CaptureSnapshotAsync(CancellationToken ct = default) => Task.FromResult("{}");
         public Task<(string? Route, NavRouteDto[] Available)> ResolveRouteAsync(string input, CancellationToken ct) => Task.FromResult<(string?, NavRouteDto[])>((null, []));
         public Task<string> InvokeDriverStringAsync(string fn, CancellationToken ct, params object?[] args)
@@ -1124,7 +1180,11 @@ public class AgentExtendedTests
         public string Translate(string key) => key;
         public string LookupTerm(string term) => term;
         public JsonNode? TryParseNode(string json) => JsonNode.Parse(json);
-        public Task<(bool Allowed, string? BlockReason)> AuthorizeAsync(AgentMode mode, string route, bool inDialog, string actionText, string risk, string targetName, string snapshotJson, Func<string, string, CancellationToken, Task<PermissionDecision>> askPermissionAsync, CancellationToken ct) => Task.FromResult<(bool, string?)>((true, null));
+        public Task<(bool Allowed, string? BlockReason)> AuthorizeAsync(AgentMode mode, string route, bool inDialog, string actionText, string risk, string targetName, string snapshotJson, Func<string, string, CancellationToken, Task<PermissionDecision>> askPermissionAsync, CancellationToken ct)
+        {
+            Authorized.Add(actionText + "|" + risk);
+            return Task.FromResult<(bool, string?)>(DenyAuthorization ? (false, "declined") : (true, null));
+        }
     }
 
     private sealed class FakeHostEnv(string root) : IWebHostEnvironment

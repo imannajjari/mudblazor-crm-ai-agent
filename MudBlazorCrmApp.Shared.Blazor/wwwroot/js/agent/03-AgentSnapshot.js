@@ -58,7 +58,7 @@
     }
 
     // ── captureSnapshot ────────────────────────────────────────────────────
-    function captureSnapshot(maxRowsParam) {
+    function captureSnapshot(maxRowsParam, includeNavRoutes) {
         elementMap.clear();
         const maxRows = Math.min(50, Math.max(1, Number(maxRowsParam) || 15));
         const used = new Set();
@@ -161,7 +161,9 @@
                 return { rowId, cells };
             });
 
-            const footerEl = container ? container.querySelector('.mud-table-pagination-caption') : null;
+            // The first caption is the 'Rows per page' label; the range and total ('1-3 of 3') is the last one.
+            const captions = container ? Array.from(container.querySelectorAll('.mud-table-pagination-caption')) : [];
+            const footerEl = captions.length ? captions[captions.length - 1] : null;
             grids.push({
                 id: 'g' + (gridIdx++),
                 headers,
@@ -223,7 +225,8 @@
             lookupOptions,
             errors,
             toasts,
-            navRoutes: getNavRouteList()
+            viewportWidth: window.innerWidth,
+            ...(includeNavRoutes ? { navRoutes: getNavRouteList() } : {})
         });
     }
 

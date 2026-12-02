@@ -30,7 +30,7 @@
     </EditForm>
     <div class="my-3">
         <MudText Align="Align.Center">
-            Already have an account? <MudLink href="login">Login</MudLink>
+            @L["REG_HAVE_ACCOUNT"] <MudLink href="login">@L["REG_LOGIN"]</MudLink>
         </MudText>
     </div>
 </MudContainer>
@@ -42,7 +42,7 @@
     {
         if (registerModel.Password != registerModel.ConfirmPassword)
         {
-            Snackbar.Add("Password and Confirm Password do not match.", Severity.Error);
+            Snackbar.Add(L["ERR_PASSWORD_MISMATCH"], Severity.Error);
             return;
         }
 

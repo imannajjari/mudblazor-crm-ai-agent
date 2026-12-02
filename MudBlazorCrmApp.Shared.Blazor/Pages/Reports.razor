@@ -21,10 +21,10 @@
             </MudSelect>
         </MudItem>
         <MudItem xs="12" md="3">
-            <MudDatePicker @bind-Date="fromDate" Label="@L["FLD_FROM_DATE"]" />
+            <MudDatePicker Editable="true" @bind-Date="fromDate" Label="@L["FLD_FROM_DATE"]" />
         </MudItem>
         <MudItem xs="12" md="3">
-            <MudDatePicker @bind-Date="toDate" Label="@L["FLD_TO_DATE"]" />
+            <MudDatePicker Editable="true" @bind-Date="toDate" Label="@L["FLD_TO_DATE"]" />
         </MudItem>
         <MudItem xs="12" md="3">
             <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="RunReport" Class="mt-4" FullWidth="true">@L["UI_GENERATE_REPORT"]</MudButton>

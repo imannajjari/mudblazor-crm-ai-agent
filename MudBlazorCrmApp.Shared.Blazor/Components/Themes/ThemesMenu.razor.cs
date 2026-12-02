@@ -12,22 +12,18 @@ public partial class ThemesMenu
     
     private readonly List<string> _primaryColors = new()
     {
-        "#594AE2",
-        Colors.Green.Default,
-        Colors.Blue.Default,
-        Colors.BlueGray.Default,
-        Colors.Purple.Default,
-        Colors.Orange.Default,
-        Colors.Red.Default,
-        Colors.Brown.Default,
-        Colors.Cyan.Default,
-        Colors.DeepPurple.Default,
-        Colors.Yellow.Default,
-        Colors.Pink.Default,
-        Colors.Lime.Default,
-        Colors.Indigo.Default,
-        Colors.Teal.Default,
-        Colors.Amber.Default,
+        "#594AE2", // Indigo
+        "#2563EB", // Royal Blue
+        "#0284C7", // Sky Blue
+        "#0D9488", // Teal
+        "#059669", // Emerald
+        "#7C3AED", // Violet
+        "#C026D3", // Fuchsia
+        "#E11D48", // Rose
+        "#EA580C", // Orange
+        "#D97706", // Amber
+        "#4F46E5", // Electric Indigo
+        "#334155", // Slate
     };
 
     [EditorRequired] [Parameter] public bool ThemingDrawerOpen { get; set; }

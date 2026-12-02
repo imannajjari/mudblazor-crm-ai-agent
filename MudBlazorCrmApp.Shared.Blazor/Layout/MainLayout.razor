@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
+@implements IDisposable
 @inject AppText L
-<MudRTLProvider RightToLeft="@L.IsRtl">
+<MudRTLProvider @key="L.Language" RightToLeft="@L.IsRtl">
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
@@ -15,3 +16,20 @@
     <AgentPanel />
 </MudLayout>
 </MudRTLProvider>
+
+@code {
+    protected override void OnInitialized()
+    {
+        L.OnChange += HandleLanguageChanged;
+    }
+
+    private void HandleLanguageChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        L.OnChange -= HandleLanguageChanged;
+    }
+}

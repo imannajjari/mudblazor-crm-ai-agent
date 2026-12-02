@@ -11,24 +11,24 @@
         </TitleContent>
         <DialogContent>
             <MudSelect @bind-Value="record.Type" Label="@L["FLD_TYPE"]" AnchorOrigin="Origin.BottomCenter">
-                <MudSelectItem Value="@("Call")">Call</MudSelectItem>
-                <MudSelectItem Value="@("Email")">Email</MudSelectItem>
-                <MudSelectItem Value="@("Meeting")">Meeting</MudSelectItem>
-                <MudSelectItem Value="@("Note")">Note</MudSelectItem>
-                <MudSelectItem Value="@("Task")">Task</MudSelectItem>
+                <MudSelectItem Value="@("Call")">@L["OPT_CALL"]</MudSelectItem>
+                <MudSelectItem Value="@("Email")">@L["OPT_EMAIL"]</MudSelectItem>
+                <MudSelectItem Value="@("Meeting")">@L["OPT_MEETING"]</MudSelectItem>
+                <MudSelectItem Value="@("Note")">@L["OPT_NOTE"]</MudSelectItem>
+                <MudSelectItem Value="@("Task")">@L["OPT_TASK"]</MudSelectItem>
             </MudSelect>
             <MudTextField @bind-Value="record.Subject" For="@(() => record.Subject)" Label="@L["FLD_SUBJECT"]" />
             <MudTextField @bind-Value="record.Description" For="@(() => record.Description)" Label="@L["FLD_DESCRIPTION"]" Lines="3" />
             <MudTextField Format="s" InputType="InputType.DateTimeLocal" @bind-Value="record.ActivityDate" For="@(() => record.ActivityDate)" Label="@L["FLD_DATE"]" />
             <MudNumericField @bind-Value="record.DurationMinutes" For="@(() => record.DurationMinutes)" Label="@L["FLD_DURATION_MIN"]" />
             <MudSelect @bind-Value="record.Status" Label="@L["FLD_STATUS"]" AnchorOrigin="Origin.BottomCenter">
-                <MudSelectItem Value="@("Completed")">Completed</MudSelectItem>
-                <MudSelectItem Value="@("Scheduled")">Scheduled</MudSelectItem>
-                <MudSelectItem Value="@("Cancelled")">Cancelled</MudSelectItem>
+                <MudSelectItem Value="@("Completed")">@L["OPT_COMPLETED"]</MudSelectItem>
+                <MudSelectItem Value="@("Scheduled")">@L["OPT_SCHEDULED"]</MudSelectItem>
+                <MudSelectItem Value="@("Cancelled")">@L["OPT_CANCELLED"]</MudSelectItem>
             </MudSelect>
             <MudSelect @bind-Value="record.Direction" Label="@L["FLD_DIRECTION"]" AnchorOrigin="Origin.BottomCenter">
-                <MudSelectItem Value="@("Inbound")">Inbound</MudSelectItem>
-                <MudSelectItem Value="@("Outbound")">Outbound</MudSelectItem>
+                <MudSelectItem Value="@("Inbound")">@L["OPT_INBOUND"]</MudSelectItem>
+                <MudSelectItem Value="@("Outbound")">@L["OPT_OUTBOUND"]</MudSelectItem>
             </MudSelect>
             <MudSelect T="long?" @bind-Value="record.CustomerId" Label="@L["ENT_CUSTOMER"]" AnchorOrigin="Origin.BottomCenter" Clearable="true">
                 @if (customers != null)

@@ -53,6 +53,7 @@ public sealed class AgentUiToolDispatcher(
     public bool IsVisionEnabled { get; set; } = true;
     public void ResetSafety() => ResetSafety(false, false, false);
     public void MarkRecordRead() => _safety.MarkRead();
+    public bool SavedThisTask => _safety.SavedThisTask;
     public string? CheckFinishAllowed() => _safety.CheckFinishOrNavAllowed();
     public void SetUserEvidence(string? evidence) => _safety.SetUserEvidence(evidence);
     public void AppendUserEvidence(string? text) => _safety.AppendUserEvidence(text);
@@ -63,13 +64,17 @@ public sealed class AgentUiToolDispatcher(
         catch (Exception ex) { logger.LogDebug(ex, "restoreFilters after task failed."); }
     }
 
-    public Task<string> CaptureSnapshotAsync(CancellationToken ct = default) => CaptureSnapshotAsync(15, ct);
+    public Task<string> CaptureSnapshotAsync(CancellationToken ct = default) => CaptureSnapshotCoreAsync(15, false, ct);
 
-    public async Task<string> CaptureSnapshotAsync(int maxRows, CancellationToken ct = default)
+    // The page list is sent only with the first snapshot of a task and with an explicit scan_screen;
+    // later snapshots omit it (go_to_page resolves routes itself and returns the list on a miss).
+    public Task<string> CaptureSnapshotWithRoutesAsync(int maxRows, CancellationToken ct = default) => CaptureSnapshotCoreAsync(maxRows, true, ct);
+
+    private async Task<string> CaptureSnapshotCoreAsync(int maxRows, bool includeNavRoutes, CancellationToken ct)
     {
         try
         {
-            return await jsRuntime.InvokeAsync<string>("crmAgentDriver.captureSnapshot", ct, maxRows);
+            return await jsRuntime.InvokeAsync<string>("crmAgentDriver.captureSnapshot", ct, maxRows, includeNavRoutes);
         }
         catch (Exception ex)
         {
@@ -113,9 +118,11 @@ public sealed class AgentUiToolDispatcher(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "UI tool '{ToolName}' failed.", name);
-            return (JsonSerializer.Serialize(new { ok = false, error = ex.Message }), false, null, currentSnapshotJson);
+            return (JsonSerializer.Serialize(new { ok = false, error = ToolFailedMessage }), false, null, currentSnapshotJson);
         }
     }
+
+    internal const string ToolFailedMessage = "The tool failed unexpectedly. Take a fresh screen snapshot, then try a different step or ask the user.";
 
     public async Task ClearPanelStateAsync(CancellationToken ct = default)
     {

@@ -1,4 +1,4 @@
-﻿@inject AppService AppService
+@inject AppService AppService
 @inject ISnackbar Snackbar
 @inject HttpClient HttpClient
 @attribute [Authorize]
@@ -71,7 +71,7 @@
     {
         if (registerModel.Password != registerModel.ConfirmPassword)
         {
-            Snackbar.Add("Password and Confirm Password do not match.", Severity.Error);
+            Snackbar.Add(L["ERR_PASSWORD_MISMATCH"], Severity.Error);
             return;
         }
 
@@ -97,7 +97,7 @@
     {
         if (file.ContentType != "image/png" && file.ContentType != "image/jpeg")
         {
-            Snackbar.Add("Only PNG or JPEG images can be uploaded.", Severity.Error);
+            Snackbar.Add(L["ATT_ONLY_PNG_JPEG"], Severity.Error);
             return null;
         }
 
