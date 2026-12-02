@@ -1696,6 +1696,61 @@ public class AgentExtendedTests
         Assert.Contains("limit", guard.CheckBeforeExecute("ask_attachment", """{"id":"a4"}""", extra.RootElement) ?? "");
     }
 
+    [Fact]
+    public void AgentServerGuard_BlocksConsecutiveSameToolCalls()
+    {
+        var guard = new AgentServerGuard();
+        // update_field has no dedicated cap: 3 calls allowed, 4th blocked.
+        for (var i = 1; i <= 3; i++)
+            Assert.Null(guard.CheckBeforeExecute("update_field", $"{{\"id\":\"f{i}\",\"value\":\"v{i}\"}}", JsonDocument.Parse("{}").RootElement));
+        var blocked = guard.CheckBeforeExecute("update_field", """{"id":"f4","value":"v4"}""", JsonDocument.Parse("{}").RootElement);
+        Assert.NotNull(blocked);
+        Assert.Contains("Same tool", blocked);
+    }
+
+    [Fact]
+    public void AgentServerGuard_SetFieldExcludedFromConsecutiveGuard()
+    {
+        var guard = new AgentServerGuard();
+        // set_field is excluded from the consecutive guard; filling many fields is allowed.
+        for (var i = 1; i <= 10; i++)
+            Assert.Null(guard.CheckBeforeExecute("set_field", $"{{\"id\":\"f{i}\",\"value\":\"v{i}\"}}", JsonDocument.Parse("{}").RootElement));
+    }
+
+    [Theory]
+    [InlineData("2025/04/01")]
+    [InlineData("6/3/2025")]
+    [InlineData("04-01-2025")]
+    [InlineData("12-31-2025")]
+    public async Task SetFieldHandler_BlocksNonIsoDate(string val)
+    {
+        var host = new RecordingUiHost();
+        var ctx = new UiToolContext(
+            "{}", AgentMode.Manual, [], new AgentSafetyState(),
+            (_, _, _) => Task.FromResult(PermissionDecision.AllowOnce),
+            (_, _, _) => Task.FromResult(""),
+            (_, _, _, _, _) => Task.CompletedTask,
+            host);
+        var res = await new SetFieldHandler().ExecuteAsync(
+            JsonDocument.Parse($"{{\"id\":\"f_date\",\"value\":\"{val}\"}}").RootElement, ctx, CancellationToken.None);
+        Assert.Contains("\"blocked\":true", res.ResultJson);
+    }
+
+    [Fact]
+    public async Task SetFieldHandler_AllowsIsoDate()
+    {
+        var host = new RecordingUiHost();
+        var ctx = new UiToolContext(
+            "{}", AgentMode.Manual, [], new AgentSafetyState(),
+            (_, _, _) => Task.FromResult(PermissionDecision.AllowOnce),
+            (_, _, _) => Task.FromResult(""),
+            (_, _, _, _, _) => Task.CompletedTask,
+            host);
+        var res = await new SetFieldHandler().ExecuteAsync(
+            JsonDocument.Parse("""{"id":"f_date","value":"2025-04-01"}""").RootElement, ctx, CancellationToken.None);
+        Assert.DoesNotContain("\"blocked\":true", res.ResultJson);
+    }
+
     private static void WriteZipEntry(ZipArchive zip, string name, string content)
     {
         var entry = zip.CreateEntry(name);

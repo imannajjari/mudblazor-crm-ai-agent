@@ -17,6 +17,10 @@ public sealed class AgentServerGuard
     // the number of search-filtered read_data calls per task; the block message tells the model to
     // report "not found" instead of enumerating sources/pages.
     private const int MaxSearchReadsPerTask = 5;
+    // The exact-signature guard (same tool + same args) never fires when the model retries with
+    // slightly different arguments. Cap consecutive calls to the same tool name so a loop of
+    // near-identical retries cannot burn the whole task budget.
+    private const int MaxConsecutiveSameToolCalls = 3;
     private const string RedactedAttachmentMarker = "[attachment-content-omitted]";
 
     // Attachment results are redacted before a transcript is persisted. A replayed redacted
@@ -33,6 +37,8 @@ public sealed class AgentServerGuard
     private int _askHelpCount;
     private int _askAttachmentCount;
     private int _searchReadCount;
+    private string? _lastToolName;
+    private int _consecutiveSameToolCount;
     private bool _deleteRefused;
 
     public static AgentServerGuard FromTranscript(IReadOnlyList<JsonObject> messages, IReadOnlySet<string> serverToolNames)
@@ -155,6 +161,29 @@ public sealed class AgentServerGuard
         var sig = $"{toolName}:{argsRaw.Trim()}";
         if (!_seenCalls.Add(sig))
             return Block("Identical server tool call already executed in this task. Use the previous result.", repeatGuard: true);
+
+        // Consecutive-same-tool guard: a loop of near-identical retries (different args each time,
+        // so the exact-signature guard above never fires) burns the task budget. Block after
+        // MaxConsecutiveSameToolCalls back-to-back calls to the same tool name.
+        // read_data / ask_help / ask_attachment already have their own dedicated caps, so they are
+        // excluded here to avoid double-guarding. set_field is also excluded because filling a form
+        // legitimately calls it back-to-back for different fields; the exact-signature guard still
+        // blocks identical repeat calls to the same field+value.
+        var hasOwnCap = toolName is "read_data" or "ask_help" or "ask_attachment" or "set_field";
+        if (!hasOwnCap)
+        {
+            if (string.Equals(toolName, _lastToolName, StringComparison.Ordinal))
+            {
+                _consecutiveSameToolCount++;
+            }
+            else
+            {
+                _lastToolName = toolName;
+                _consecutiveSameToolCount = 1;
+            }
+            if (_consecutiveSameToolCount > MaxConsecutiveSameToolCalls)
+                return Block($"Same tool '{toolName}' called {_consecutiveSameToolCount} times in a row. Stop retrying and report what you found instead.", repeatGuard: true);
+        }
 
         if (toolName == "ask_help")
         {

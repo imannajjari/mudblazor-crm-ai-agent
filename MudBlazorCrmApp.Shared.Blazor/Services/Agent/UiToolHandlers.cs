@@ -152,6 +152,13 @@ public sealed class SetFieldHandler : IUiToolHandler
             return new(JsonSerializer.Serialize(new { ok = false, blocked = true, reason = $"Synthetic email domain '{val}' is not allowed. Ask the user for the real value or leave the field blank." }), false, null, ctx.CurrentSnapshotJson);
         }
 
+        // Date fields must use ISO 8601 (YYYY-MM-DD). Reject ambiguous local formats so the model
+        // does not store "2025/04/01", "6/3/2025", "04-01-2025" etc. in a date column.
+        if (IsLikelyDate(val) && !IsIsoDate(val))
+        {
+            return new(JsonSerializer.Serialize(new { ok = false, blocked = true, reason = $"Date value '{val}' is not in ISO 8601 format (YYYY-MM-DD). Use '2025-04-01' or ask the user for the exact date." }), false, null, ctx.CurrentSnapshotJson);
+        }
+
         var isSensitive = AgentSafetyState.IsSensitiveField(ctx.CurrentSnapshotJson, id);
         var res = await ctx.Host.InvokeDriverStringAsync("setField", ct, id, val);
         var parsedRes = ctx.Host.TryParseNode(res);
@@ -187,6 +194,37 @@ public sealed class SetFieldHandler : IUiToolHandler
         }
         return false;
     }
+
+    /// <summary>True when the value looks like a date in any common (non-ISO) local format.</summary>
+    private static bool IsLikelyDate(string val)
+    {
+        var v = val.Trim();
+        if (string.IsNullOrEmpty(v)) return false;
+        if (DateTime.TryParseExact(v, "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out _)) return false;
+        if (DateTime.TryParseExact(v, "yyyy/MM/dd", null, System.Globalization.DateTimeStyles.None, out _)) return true;
+        if (DateTime.TryParseExact(v, "dd/MM/yyyy", null, System.Globalization.DateTimeStyles.None, out _)) return true;
+        if (DateTime.TryParseExact(v, "MM/dd/yyyy", null, System.Globalization.DateTimeStyles.None, out _)) return true;
+        if (DateTime.TryParseExact(v, "yyyy-M-d", null, System.Globalization.DateTimeStyles.None, out _)) return true;
+        if (DateTime.TryParseExact(v, "M/d/yyyy", null, System.Globalization.DateTimeStyles.None, out _)) return true;
+        if (DateTime.TryParseExact(v, "d/M/yyyy", null, System.Globalization.DateTimeStyles.None, out _)) return true;
+        // Dash-separated local formats (e.g. "04-01-2025", "12-31-2025") are also ambiguous.
+        if (DateTime.TryParseExact(v, "MM-dd-yyyy", null, System.Globalization.DateTimeStyles.None, out _)) return true;
+        if (DateTime.TryParseExact(v, "dd-MM-yyyy", null, System.Globalization.DateTimeStyles.None, out _)) return true;
+        if (DateTime.TryParseExact(v, "M-d-yyyy", null, System.Globalization.DateTimeStyles.None, out _)) return true;
+        if (DateTime.TryParseExact(v, "d-M-yyyy", null, System.Globalization.DateTimeStyles.None, out _)) return true;
+        // Month-name formats (e.g. "Apr 1 2025", "1 Apr 2025").
+        if (DateTime.TryParseExact(v, "MMM d yyyy", null, System.Globalization.DateTimeStyles.None, out _)) return true;
+        if (DateTime.TryParseExact(v, "MMM dd yyyy", null, System.Globalization.DateTimeStyles.None, out _)) return true;
+        if (DateTime.TryParseExact(v, "dd MMM yyyy", null, System.Globalization.DateTimeStyles.None, out _)) return true;
+        if (DateTime.TryParseExact(v, "d MMM yyyy", null, System.Globalization.DateTimeStyles.None, out _)) return true;
+        // Compact numeric (e.g. "20250401").
+        if (DateTime.TryParseExact(v, "yyyyMMdd", null, System.Globalization.DateTimeStyles.None, out _)) return true;
+        return false;
+    }
+
+    /// <summary>True when the value is a strict ISO 8601 date (YYYY-MM-DD).</summary>
+    private static bool IsIsoDate(string val) =>
+        DateTime.TryParseExact(val.Trim(), "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out _);
 }
 
 public sealed class OpenComboHandler : IUiToolHandler
@@ -309,6 +347,18 @@ public sealed class ClickActionHandler : IUiToolHandler
                 ctx.Safety.MarkDeleteRefused();
                 return new(JsonSerializer.Serialize(new { ok = false, blocked = true, deleteRefused = true, reason = deleteBlocker }), false, null, ctx.CurrentSnapshotJson);
             }
+        }
+
+        // Report generation always requires explicit user permission, even in Auto mode. Seed the
+        // "report" risk for any action whose label names a report (create/generate/view report,
+        // گزارش / گزارش‌ساختن / گزارش سازی usw.) so the permission gate never auto-bypasses it.
+        var actionTextLower = (actionText ?? string.Empty).ToLowerInvariant();
+        if (risk != "destructive" && risk != "confirm" && risk != "outbound"
+            && (actionTextLower.Contains("report") || actionTextLower.Contains("گزارش")
+                || actionTextLower.Contains("گزارش‌ساختن") || actionTextLower.Contains("گزارش سازی")
+                || actionTextLower.Contains("create report") || actionTextLower.Contains("generate report")))
+        {
+            risk = "report";
         }
 
         var (allowed, blockReason) = await ctx.Host.AuthorizeAsync(

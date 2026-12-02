@@ -59,14 +59,16 @@ public sealed class AgentPermissionGate
             return (false, "Destructive action requires an explicit targetName present on screen.");
 
         var effectiveRisk = risk == "confirm" ? "save" : risk;
-        var allowAutoBypass = mode == AgentMode.Auto && !adviceOnlyGoal;
+        var allowAutoBypass = mode == AgentMode.Auto && !adviceOnlyGoal && effectiveRisk != "report";
         // "outbound" (send/upload/share/import) and unknown labels ("ask" or any value this gate does
-        // not know) fail closed: they prompt in every mode, Auto included.
-        var needsPrompt = risk is "destructive" or "confirm" or "outbound" || effectiveRisk switch
+        // not know) fail closed: they prompt in every mode, Auto included. "report" (report generation)
+        // always requires user permission, Auto mode included.
+        var needsPrompt = risk is "destructive" or "confirm" or "outbound" or "report" || effectiveRisk switch
         {
             "read" => false,
             "light" or "export" => mode == AgentMode.Manual && !_alwaysAllowed.Contains(scopeKey),
             "save" or "write" => !allowAutoBypass && !_alwaysAllowed.Contains(scopeKey),
+            "report" => true,
             _ => !_alwaysAllowed.Contains(scopeKey)
         };
 

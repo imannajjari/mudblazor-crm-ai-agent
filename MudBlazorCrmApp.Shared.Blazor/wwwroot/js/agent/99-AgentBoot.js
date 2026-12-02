@@ -64,6 +64,7 @@ import './12-AgentState.js';
         applyDockMode:         A.applyDockMode,
         bindDockEdge:          A.bindDockEdge,
         swapDashboardCards:     A.swapDashboardCards,
+        scrollAgentLogToBottom: A.scrollAgentLogToBottom,
         bindFileDrop:          A.bindFileDrop,
         // Probed by AgentPanel before any other JS interop: separates "driver not loaded" from
         // "storage unavailable", so a broken driver is reported instead of half-working silently.

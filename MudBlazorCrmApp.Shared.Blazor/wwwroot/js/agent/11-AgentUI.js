@@ -184,6 +184,15 @@
         return swap(card, otherCard);
     }
 
+    // Auto-scroll the agent chat log to the bottom on new entries.
+    function scrollAgentLogToBottom() {
+        try {
+            const log = document.querySelector('.agent-panel__log');
+            if (!log) return;
+            log.scrollTop = log.scrollHeight;
+        } catch { /* ignore scroll errors */ }
+    }
+
     Object.assign(A, {
         spotlightElement,
         enablePanelResize,
@@ -191,6 +200,7 @@
         rightClick,
         copyText,
         swapDashboardCards,
+        scrollAgentLogToBottom,
     });
 
 })();

@@ -3,6 +3,7 @@
 @inject AppText L
 @inject IJSRuntime JS
 @inject NavigationManager Nav
+@inject Microsoft.Extensions.Logging.ILogger<AgentLogList> Logger
 @* The agent log list: one row per AgentLogView (task / line / card / notes / folded step run),
    plus the floating working mark when no step group holds it. State local to the log (open step
    groups, copy feedback) lives here; the panel resets it on chat switches. *@
@@ -182,6 +183,14 @@
     private AgentClientService.AgentChatEntry? _copiedEntry;
     private bool _disposed;
     private const int CopiedEntryFeedbackMs = 1500;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Auto-scroll the chat log to the bottom whenever new agent entries are rendered,
+        // so the user always sees the latest message without scrolling manually.
+        try { await JS.InvokeVoidAsync("crmAgentDriver.scrollAgentLogToBottom"); }
+        catch (Exception ex) { Logger.LogDebug(ex, "Agent log scroll skipped (driver not ready yet)."); }
+    }
 
     /// <summary>Forgets expanded step groups and copy feedback; call on chat switch/logout.</summary>
     public void ResetOpenGroups()

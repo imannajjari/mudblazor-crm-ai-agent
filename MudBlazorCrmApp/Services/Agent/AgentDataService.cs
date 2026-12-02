@@ -13,7 +13,7 @@ public sealed class AgentDataService(
     IOptions<AgentOptions> optionsAccessor) : IAgentDataReader
 {
     private const int MaxResponseChars = 6000;
-    private const int DefaultTop = 10;
+    private const int DefaultTop = MaxTop;
     private const int MaxTop = 25;
     private const int MaxParamLength = 200;
     private static readonly TimeSpan LoopbackTimeout = TimeSpan.FromSeconds(20);
